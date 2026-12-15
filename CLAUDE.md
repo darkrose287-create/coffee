@@ -10,8 +10,9 @@ Jess's coffee roastery sim, designed with Nox and built with Claude. Think Brewm
 - Save a copy before big refactors (git is fine: `git init` and commit often).
 
 ## What is here
-- `roastery/index.html` is the roaster game. `roastery/engine.js` is the flavour engine (pure logic, no UI). Open `index.html` in a browser, no build step.
-- `board/index.html` is the standalone decorating board (rosettes, magnets, notes, cork/fridge/chalk). Single file, state in localStorage.
+- `roastery/index.html` is the whole game: two tabs, **Roaster** and **Board** (rosettes, magnets, letters, notes on cork/fridge/chalk). `roastery/engine.js` is the flavour engine (pure logic, no UI). Open `index.html` in a browser, no build step. `#board` in the URL opens the Board tab.
+- `board/index.html` is only a signpost that redirects to the Board tab (the board used to be its own page).
+- Storage (localStorage): `roastery-log-v1` (roast log slips), `roastery-rosettes-v1` (won rosettes, beans roasted, not-yet-seen wins), `roastery-board-v1` (board layout).
 - `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js` and `node tools/search-best.js`.
 - Both pages were first published as claude.ai artifacts (roaster and board), so they must stay **self-contained HTML**: no frameworks, no build, no external images. Google Fonts (Fraunces, Nunito) are the only outside dependency.
 
@@ -34,8 +35,19 @@ Colombia Huila (washed, forgiving), Ethiopia Guji (natural, fast heating, scorch
 ## Balance reference (keep when tuning)
 Steady heat 6.6 on any bean should give a clean light roast, roughly 70 to 82. Heat 4.8 for the whole roast should never crack and should be a disaster. Heat 8.5 from the start should scorch. Hard beans scorch at lower drum temperatures and stall sooner than easy beans. Re-run `tools/test-strategies.js` after any engine change.
 
+## Rosettes (won in the Roaster, hung on the Board)
+Checked in `checkRosettes()` after every drop; Systems Goblin is checked as you hover notes on the card. Rules are first drafts, easy to tune.
+- First Crack: any roast that reaches first crack.
+- Clean Cup: score 80+.
+- Dialed In: the last three roasts were the same bean, all 78+ (75 was too easy: the default slider gives 76).
+- Single Origin Snob: every bean in the sample bags roasted at least once.
+- Spectacular Failure: score 10 or less with 4+ flaw stamps (a long cold roast at heat ~4.8 does it).
+- Systems Goblin: hover or tap every "where did this come from" note on one roast card.
+- Customer Favourite, Robusta Defender: locked, "coming soon" until buyers, blends and the robusta lever exist.
+The Board tab is disabled mid-roast. A new win puts a dot on the Board tab and a toast in the drawer. The demo checkbox in the drawer still unlocks everything for play.
+
 ## Roadmap (Jess's own priorities first)
-1. **Merge the board into the roaster as a tab**, so rosettes unlock from real roasts. Rosettes defined: First Crack, Dialed In, Clean Cup, Customer Favourite, Robusta Defender, Single Origin Snob, Spectacular Failure (a 5-ish score with every flaw), Systems Goblin. Unlock rules are placeholders.
+1. ~~Merge the board into the roaster as a tab~~ Done (v0.2). Next: real rules for Customer Favourite and Robusta Defender once buyers and blends exist; Dialed In could move to "nail a buyer's brief".
 2. Degassing and staleness: each roast has a best-between-days window, orders are filled from batches, too early is "gassy", too late is "stale, cardboard".
 3. Airflow slider; robusta yes/no blend lever; blends (1 to 3 roasted batches with percentages).
 4. Buyers: local cafes, online specialty nerds, grocery/bulk, subscription club. Each has bitterness and acidity tolerance. Contract roasting briefs ("chocolatey, low acid, for milk drinks").
@@ -44,5 +56,5 @@ Steady heat 6.6 on any bean should give a clean light roast, roughly 70 to 82. H
 
 ## Known small things
 - The roast card "hallucination" line only appears if some pleasant tag survives; a fully raw roast has none, so the joke never fires.
-- The two pages do not share data yet (separate artifacts, separate storage). Merging fixes this.
+- Old saves from the separate claude.ai artifacts don't carry over (different storage per site).
 - Sound is WebAudio noise bursts (first crack lower and rounder, second crack higher and crisper). Needs a click first to start audio.
