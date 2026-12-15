@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roastery: a tiny coffee roasting game</title>
+<meta name="claude:search" content="A cosy single-screen coffee roasting game prototype. You pick a green bean, push a heat slider, listen for first and second crack, and drop the batch. A chemistry engine turns sugars, acids and fruit compounds into flavour tags, a tasting note and a cup score. Warm wood and paper styling, like a roast log and a Brewmaster-style craft sim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--wood:#2a1b12;--wood2:#3a2619;--paper:#f4e8d2;--paper2:#eadbbf;--ink:#3b2a1d;--ink2:#7a6450;--terra:#c4572b;--teal:#3f7f70;--mustard:#dba73f;--cream:#fff6e4;--bad:#a63a2a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;color:var(--cream);background:radial-gradient(1200px 600px at 50% -10%,#4a3022,var(--wood) 60%) fixed;min-height:100vh}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;flex-wrap:wrap}
+header.top h1{font-size:26px;letter-spacing:.3px}
+header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b08f;margin-left:8px}
+.tools{display:flex;gap:8px;align-items:center;font-size:13px;color:#d9c3a3}
+.tools select,.tools button{font:inherit;background:var(--wood2);color:var(--cream);border:1px solid #5a4030;border-radius:999px;padding:6px 12px;cursor:pointer}
+</style>
+<header class="top">
+  <h1>Roastery <small>roast toy v0.1</small></h1>
+  <div class="tools">
+    <label for="speed">Time</label>
+    <select id="speed"><option value="3">Gentle ×3</option><option value="6" selected>Normal ×6</option><option value="10">Brisk ×10</option></select>
+    <button id="mute" type="button" aria-pressed="false">Sound on</button>
+  </div>
+</header>
+
+<style>
+.game{display:grid;grid-template-columns:250px minmax(0,1fr) 260px;gap:16px;padding:0 20px 16px;max-width:1280px;margin:0 auto}
+@media (max-width:1000px){.game{grid-template-columns:1fr}.game>section{order:1}.game>aside:first-child{order:2}.game>aside.chem{order:3}}
+.card{background:var(--paper);color:var(--ink);border-radius:14px;padding:14px;box-shadow:0 6px 0 rgba(0,0,0,.25),0 14px 30px rgba(0,0,0,.25)}
+.card h2{font-size:18px;margin-bottom:8px}
+.bag{display:block;width:100%;text-align:left;background:var(--cream);border:2px solid transparent;border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;color:var(--ink);font:inherit;transition:transform .15s}
+.bag:hover{transform:rotate(-.6deg) translateY(-1px)}
+.bag[aria-checked=true]{border-color:var(--terra);background:#fff;box-shadow:0 0 0 3px rgba(196,87,43,.18)}
+.bag b{font-family:Fraunces,serif;font-size:15px}
+.bag .proc{font-size:12px;color:var(--ink2);margin-left:6px}
+.bag p{margin:4px 0 0;font-size:12.5px;line-height:1.35;color:#5a4636}
+.bag .diff{font-size:11px;color:var(--terra);font-weight:800;letter-spacing:.5px;margin-top:4px}
+.bag[disabled]{opacity:.5;cursor:not-allowed}
+details.how{font-size:13px;line-height:1.45;color:#5a4636}
+details.how summary{cursor:pointer;font-weight:800;color:var(--ink)}
+details.how ul{padding-left:18px;margin:8px 0 0}
+</style>
+<main class="game">
+  <aside class="card" aria-label="Green beans">
+    <h2>Sample bags</h2>
+    <div id="bags" role="radiogroup" aria-label="Choose a green bean"></div>
+    <details class="how" open>
+      <summary>How to roast</summary>
+      <ul>
+        <li>Slide the heat. The drum lags behind you, so nudge, don't slam.</li>
+        <li>Beans dry, brown, then <b>first crack</b> pops. That's when development starts.</li>
+        <li>Keep the rate of rise (°C/min) up. Below roughly 3.5 to 5.5 it stalls and bakes, and fussy beans stall sooner.</li>
+        <li>Drop it when it tastes right in your head. <kbd>↑</kbd><kbd>↓</kbd> change heat, <kbd>D</kbd> drops.</li>
+      </ul>
+    </details>
+  </aside>
+
+  <section aria-label="Roaster">
+    <style>
+      .stage{position:relative;padding:0;overflow:hidden;background:linear-gradient(#5a3b28,#3d271b);color:var(--cream)}
+      #drum{width:100%;aspect-ratio:420/270;display:block}
+      .read{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 14px 14px}
+      .read div{background:rgba(0,0,0,.28);border-radius:10px;padding:8px 10px;min-width:0}
+      .read small{display:block;font-size:11px;color:#d9c3a3;letter-spacing:.4px;text-transform:uppercase}
+      .read b{font-family:Fraunces,serif;font-size:clamp(17px,2.1vw,22px);white-space:nowrap}
+      .read b span{font-size:12px;color:#d9c3a3;font-family:Nunito}
+      @media (max-width:560px){.read{grid-template-columns:repeat(2,1fr)}}
+      .phase{position:absolute;left:14px;top:12px;font-size:13px;font-weight:800;background:rgba(0,0,0,.4);padding:5px 12px;border-radius:999px}
+      .warn{position:absolute;left:14px;top:46px;font-size:12px;font-weight:800;background:var(--bad);padding:4px 10px;border-radius:999px;display:none}
+      .warn.on{display:block}
+      .banner{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(.8);font-family:Fraunces,serif;font-weight:700;font-size:34px;letter-spacing:2px;color:var(--mustard);text-shadow:0 3px 0 rgba(0,0,0,.5);opacity:0;pointer-events:none;white-space:nowrap}
+      .banner.show{animation:pop 3.2s ease-out}
+      @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-58%) scale(1)}}
+    </style>
+    <div class="card stage">
+      <canvas id="drum" aria-label="Roasting drum with beans"></canvas>
+      <div class="phase" id="phase">Pick a bag, then charge the drum</div>
+      <div class="warn" id="warn"></div>
+      <div class="banner" id="banner"></div>
+      <div class="read">
+        <div><small>Bean temp</small><b id="rBT">–<span> °C</span></b></div>
+        <div><small>Rate of rise</small><b id="rROR">–<span> °C/min</span></b></div>
+        <div><small>Time</small><b id="rT">0:00</b></div>
+        <div><small>Development</small><b id="rDev">–</b></div>
+      </div>
+    </div>
+
+    <style>
+      .curve{margin-top:14px;padding:10px 12px 12px}
+      #graph{width:100%;aspect-ratio:640/290;display:block}
+      .ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:12px}
+      .heat{background:var(--paper);color:var(--ink);border-radius:14px;padding:10px 16px;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+      .heat label{display:flex;justify-content:space-between;font-weight:800;font-size:14px}
+      .heat output{font-family:Fraunces,serif;font-size:22px;color:var(--terra)}
+      .heat .air{font-size:12px;color:var(--ink2);margin-top:2px}
+      input[type=range]{width:100%;accent-color:var(--terra);height:28px}
+      .btns{display:flex;gap:10px}
+      .btn{font:inherit;font-weight:800;font-size:16px;border:0;border-radius:12px;padding:12px 20px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s;color:var(--cream)}
+      .btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+      .btn.go{background:var(--teal)}
+      .btn.drop{background:var(--terra)}
+      .btn[disabled]{opacity:.4;cursor:not-allowed}
+      @media (max-width:560px){.ctl{grid-template-columns:1fr}.btns .btn{flex:1}}
+    </style>
+    <div class="card curve">
+      <canvas id="graph" aria-label="Roast curve: bean temperature and rate of rise over time"></canvas>
+    </div>
+    <div class="ctl">
+      <div class="heat">
+        <label for="heat">Heat <output id="heatOut">6.6</output></label>
+        <input id="heat" type="range" min="0" max="100" step="1" value="66">
+        <div class="air" id="air">Drum air: –</div>
+      </div>
+      <div class="btns">
+        <button class="btn go" id="go" type="button">Charge the drum</button>
+        <button class="btn drop" id="drop" type="button" disabled>DROP</button>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    .chem h3{font-size:14px;margin:12px 0 6px;color:var(--ink)}
+    .chem h3:first-of-type{margin-top:0}
+    .chem p.cap{font-size:12px;color:var(--ink2);margin:0 0 6px;line-height:1.35}
+    .m{display:grid;grid-template-columns:106px 1fr;gap:8px;align-items:center;font-size:12.5px;margin:5px 0}
+    .m i{display:block;height:9px;border-radius:9px;background:rgba(59,42,29,.14);overflow:hidden}
+    .m i u{display:block;height:100%;width:0;border-radius:9px;transition:width .25s}
+    .pre u{background:var(--teal)}.pro u{background:var(--mustard)}.bad u{background:var(--bad)}
+  </style>
+  <aside class="card chem" aria-label="Inside the bean">
+    <h2>Inside the bean</h2>
+    <h3>What it came with</h3>
+    <p class="cap">Hidden stock. Heat spends it.</p>
+    <div id="pre" class="pre"></div>
+    <h3>What heat is making</h3>
+    <div id="pro" class="pro"></div>
+    <h3>Trouble</h3>
+    <div id="bad" class="bad"></div>
+  </aside>
+</main>
+
+<style>
+.log{max-width:1280px;margin:0 auto;padding:0 20px 40px}
+.log h2{font-size:16px;color:#d9c3a3;margin:6px 0 10px}
+.logrow{display:flex;gap:10px;flex-wrap:wrap}
+.slip{background:var(--paper);color:var(--ink);border-radius:6px;padding:8px 10px;font-size:12.5px;min-width:150px;box-shadow:0 3px 0 rgba(0,0,0,.25);transform:rotate(var(--r,0deg));position:relative}
+.slip::before{content:"";position:absolute;left:50%;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--terra);transform:translateX(-50%);box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.slip b{font-family:Fraunces,serif}
+.slip .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.empty{color:#a99277;font-size:13px}
+</style>
+<section class="log" aria-label="Roast log">
+  <h2>Roast log</h2>
+  <div class="logrow" id="log"></div>
+</section>
+
+<style>
+.veil{position:fixed;inset:0;background:rgba(20,10,5,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:10;overflow:auto}
+.veil.on{display:flex}
+.res{max-width:560px;width:100%;max-height:94vh;overflow:auto;animation:rise .35s ease-out}
+@keyframes rise{from{transform:translateY(20px) rotate(-1deg);opacity:0}to{transform:none;opacity:1}}
+.res h2{font-size:24px}
+.res .sub{color:var(--ink2);font-size:13px;margin-bottom:10px}
+.top2{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.swatch{width:62px;height:62px;border-radius:50%;box-shadow:inset 0 -8px 14px rgba(0,0,0,.35),0 3px 0 rgba(0,0,0,.2);flex:none}
+.score{margin-left:auto;text-align:center;border:3px solid var(--terra);border-radius:50%;width:74px;height:74px;display:grid;place-items:center;font-family:Fraunces,serif;line-height:1;transform:rotate(-6deg);flex:none}
+.score b{font-size:28px;color:var(--terra)}.score small{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink2);display:block;font-family:Nunito}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.stats div{background:var(--paper2);border-radius:8px;padding:6px 8px;font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px}
+.stats b{display:block;font-size:16px;color:var(--ink);text-transform:none;font-family:Fraunces,serif}
+.tag{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;font-size:13.5px;margin:4px 0;font-weight:600}
+.tag i{display:block;height:10px;border-radius:10px;background:rgba(59,42,29,.13);overflow:hidden}
+.tag u{display:block;height:100%;background:var(--terra);border-radius:10px}
+.flaws{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.stamp{border:2px solid var(--bad);color:var(--bad);border-radius:6px;padding:2px 8px;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.5px;transform:rotate(-2deg)}
+.crimes{margin:8px 0}
+.crimes h3{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--bad);margin:0 0 4px}
+.crime{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-left:5px solid var(--bad);background:#fbe6df;border-radius:4px;padding:6px 9px;font-size:13px;margin:5px 0;line-height:1.3}
+.crime b{display:block;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--bad)}
+.crime em{font-style:normal;font-weight:800;color:var(--bad);white-space:nowrap}
+.crime.f{background:var(--bad);color:var(--cream);border-left-color:#4a0f06}
+.crime.f b,.crime.f em{color:#ffd9cf}
+.crime.f.why:hover,.crime.f.why:focus-visible,.crime.f.why.on{background:#7d241a}
+.crime.why:hover,.crime.why.on{background:#f5cfc4}
+.cup{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.cup div{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink2)}
+.cup i{display:block;height:7px;border-radius:7px;background:rgba(59,42,29,.13);margin-top:4px;overflow:hidden}
+.cup u{display:block;height:100%;background:var(--teal)}
+.note{background:var(--cream);border-left:4px solid var(--mustard);padding:10px 12px;border-radius:6px;font-family:Fraunces,serif;font-size:16px;line-height:1.4;margin:10px 0 4px}
+.wank{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin-bottom:10px}
+.wank input{flex:1}
+.hints{font-size:13px;line-height:1.45;margin:8px 0;padding-left:18px;color:#4a3828}
+.rest{font-size:13px;color:var(--ink2);margin:6px 0 12px}
+.why{cursor:help;border-radius:6px;outline-offset:2px}
+.why:hover,.why:focus-visible,.why.on{background:rgba(219,167,63,.22)}
+.insp{background:#fff;border:1px dashed var(--ink2);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;color:#4a3828;margin:8px 0 10px;min-height:4.4em}
+.insp b{color:var(--terra)}
+.resbtns{display:flex;gap:10px;flex-wrap:wrap}
+.resbtns .btn.alt{background:var(--wood2)}
+</style>
+<div class="veil" id="veil" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <div class="card res" id="res"></div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+let mode='idle', sel=BEANS[0], s=null, speed=6, muted=false, hist=[], lastRec=0, lastProfile=null, lastBeanForCard=null;
+const heatEl=$('heat'), goBtn=$('go'), dropBtn=$('drop');
+
+/* ---------- colour of beans by temperature ---------- */
+const STOPS=[[90,[140,154,90]],[140,[185,176,104]],[165,[207,167,99]],[185,[176,122,63]],[196,[143,90,44]],[210,[107,61,29]],[224,[74,40,18]],[238,[47,23,9]],[250,[28,13,5]]];
+function rc(BT,j){j=j||0;let a=STOPS[0],b=STOPS[STOPS.length-1];
+ for(let i=0;i<STOPS.length-1;i++){if(BT>=STOPS[i][0]&&BT<=STOPS[i+1][0]){a=STOPS[i];b=STOPS[i+1];break}}
+ if(BT<STOPS[0][0])b=a; if(BT>STOPS[STOPS.length-1][0])a=b;
+ const t=b[0]===a[0]?0:clamp((BT-a[0])/(b[0]-a[0]));
+ const c=[0,1,2].map(k=>Math.round(a[1][k]+(b[1][k]-a[1][k])*t+j));
+ return 'rgb('+c.map(v=>clamp(v,0,255)).join(',')+')';}
+
+/* ---------- bags ---------- */
+function drawBags(){
+ const host=$('bags');host.innerHTML='';
+ BEANS.forEach(b=>{
+  const el=document.createElement('button');el.type='button';el.className='bag';el.setAttribute('role','radio');
+  el.setAttribute('aria-checked',String(b===sel));el.disabled=(mode==='roasting');
+  el.innerHTML='<b>'+b.name+'</b><span class="proc">'+b.proc+'</span><p>'+b.blurb+'</p><div class="diff">'+'●'.repeat(b.diff)+'○'.repeat(3-b.diff)+' temperament</div>';
+  el.onclick=()=>{if(mode==='roasting')return;sel=b;drawBags();renderChem(newRoast(sel));};
+  host.appendChild(el);});
+}
+
+/* ---------- chemistry panel ---------- */
+const PRE=[['sugar','Sugars'],['acid','Acids'],['ester','Fruit esters'],['floral','Florals'],['amino','Amino acids'],['ferm','Ferment']];
+const PRO=[['C','Caramelised',.6],['M','Maillard',.8],['B','Bitter',.8],['S','Smoke',.6]];
+const BAD=[['bake','Stalling'],['scorch','Scorch']];
+function buildChem(){
+ const row=(k,l,c)=>'<div class="m"><span>'+l+'</span><i><u id="c_'+k+'"></u></i></div>';
+ $('pre').innerHTML=PRE.map(r=>row(r[0],r[1])).join('');
+ $('pro').innerHTML=PRO.map(r=>row(r[0],r[1])).join('');
+ $('bad').innerHTML=BAD.map(r=>row(r[0],r[1])).join('');
+}
+function renderChem(st){
+ PRE.forEach(r=>$('c_'+r[0]).style.width=(clamp(st[r[0]])*100)+'%');
+ PRO.forEach(r=>$('c_'+r[0]).style.width=(clamp(st[r[0]]/r[2])*100)+'%');
+ BAD.forEach(r=>$('c_'+r[0]).style.width=(clamp(st[r[0]])*100)+'%');
+}
+
+/* ---------- canvases ---------- */
+function fit(c,ar){const dpr=Math.min(2,window.devicePixelRatio||1);const w=c.clientWidth||320;const h=w/ar;c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);return{x:x,w:w,h:h};}
+let D,G;
+function resize(){D=fit($('drum'),420/270);G=fit($('graph'),640/290);}
+window.addEventListener('resize',resize);
+
+const NB=54;const beans=[];for(let i=0;i<NB;i++)beans.push({A:.5+Math.random()*.9,r:.18+Math.random()*.72,ph:Math.random()*6.28,w:.7+Math.random()*.9,rot:Math.random()*3,j:(Math.random()-.5)*14});
+let parts=[];let drumT=0;
+
+function drawDrum(dt){
+ const {x,w,h}=D;x.clearRect(0,0,w,h);
+ const cx=w/2,cy=h*0.52,R=Math.min(w*0.34,h*0.46);
+ // back wall
+ const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5a3b28');g.addColorStop(1,'#35221a');x.fillStyle=g;x.fillRect(0,0,w,h);
+ // plank lines
+ x.strokeStyle='rgba(0,0,0,.14)';x.lineWidth=1;for(let i=1;i<7;i++){const yy=h*i/7;x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();}
+ // drum ring
+ const ring=x.createLinearGradient(cx-R,cy-R,cx+R,cy+R);ring.addColorStop(0,'#d4925a');ring.addColorStop(.5,'#8a5128');ring.addColorStop(1,'#c07c45');
+ x.beginPath();x.arc(cx,cy,R+14,0,6.283);x.fillStyle=ring;x.fill();
+ x.beginPath();x.arc(cx,cy,R+4,0,6.283);x.fillStyle='#2a1a10';x.fill();
+ // window
+ x.save();x.beginPath();x.arc(cx,cy,R,0,6.283);x.clip();
+ const gl=x.createRadialGradient(cx,cy-R*.3,R*.1,cx,cy,R);gl.addColorStop(0,'#3c281b');gl.addColorStop(1,'#150d08');x.fillStyle=gl;x.fillRect(cx-R,cy-R,R*2,R*2);
+ const BT=s?s.BT:(sel?90:90);
+ const spin=(mode==='roasting')?1:0.18;drumT+=dt*spin;
+ beans.forEach(b=>{
+  const ang=Math.PI/2+b.A*Math.sin(drumT*b.w*1.4+b.ph);
+  const rr=b.r*R*0.92;
+  let px=cx+Math.cos(ang)*rr*1.05,py=cy+Math.sin(ang)*rr*0.9+R*0.18;
+  if(py<cy-R*.1)py=cy-R*.1+(py-(cy-R*.1))*.2;
+  x.save();x.translate(px,py);x.rotate(b.rot+drumT*b.w);
+  x.fillStyle=rc(BT,b.j);x.beginPath();x.ellipse(0,0,8.5,5.6,0,0,6.283);x.fill();
+  x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=1;x.beginPath();x.moveTo(-6,0);x.quadraticCurveTo(0,2.2,6,0);x.stroke();
+  x.restore();});
+ // glass glare
+ x.fillStyle='rgba(255,255,255,.07)';x.beginPath();x.ellipse(cx-R*.35,cy-R*.45,R*.5,R*.2,-.6,0,6.283);x.fill();
+ x.restore();
+ // smoke & steam
+ if(mode==='roasting'&&s){
+  if(s.BT>214&&Math.random()<(s.BT-214)/40*dt*14)parts.push({x:cx+(Math.random()-.5)*R*.6,y:cy-R-6,vx:(Math.random()-.5)*8,vy:-24-Math.random()*14,l:0,L:2.4,sz:10+Math.random()*10,c:'90,80,72'});
+  if(s.BT<150&&Math.random()<dt*3)parts.push({x:cx+(Math.random()-.5)*R*.6,y:cy-R-6,vx:(Math.random()-.5)*6,vy:-18-Math.random()*8,l:0,L:2,sz:8+Math.random()*8,c:'255,255,255'});
+ }
+ parts=parts.filter(p=>(p.l+=dt)<p.L);
+ parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.sz+=dt*8;const a=(1-p.l/p.L)*(p.c==='255,255,255'?.18:.3);x.fillStyle='rgba('+p.c+','+a+')';x.beginPath();x.arc(p.x,p.y,p.sz,0,6.283);x.fill();});
+}
+
+function drawGraph(){
+ const {x,w,h}=G;x.clearRect(0,0,w,h);
+ const L=42,Rm=38,T=12,B=40,pw=w-L-Rm,ph=h-T-B;
+ const tmax=Math.max(12*60,(s?s.t:0)+90);const y0=80,y1=250,r1=25;
+ const X=t=>L+pw*t/tmax,Y=v=>T+ph*(1-(v-y0)/(y1-y0)),Yr=v=>T+ph*(1-clamp(v/r1));
+ x.fillStyle='#f4e8d2';x.fillRect(0,0,w,h);
+ x.font='11px Nunito,sans-serif';x.textBaseline='middle';
+ x.strokeStyle='rgba(59,42,29,.13)';x.fillStyle='#7a6450';x.lineWidth=1;
+ for(let v=100;v<=240;v+=20){const yy=Y(v);x.beginPath();x.moveTo(L,yy);x.lineTo(L+pw,yy);x.stroke();x.textAlign='right';x.fillText(v+'°',L-5,yy);}
+ x.fillStyle='#3f7f70';for(let v=0;v<=25;v+=10){x.textAlign='left';x.fillText(v,L+pw+5,Yr(v));}
+ x.fillStyle='#7a6450';x.textAlign='center';for(let m=0;m*60<=tmax;m+=2){x.beginPath();x.moveTo(X(m*60),T);x.lineTo(X(m*60),T+ph);x.stroke();x.fillText(m+'m',X(m*60),T+ph+13);}
+ // crack zones as faint bands on temp axis
+ x.fillStyle='rgba(219,167,63,.10)';x.fillRect(L,Y(205),pw,Y(196)-Y(205));
+ x.fillStyle='rgba(166,58,42,.08)';x.fillRect(L,Y(228),pw,Y(220)-Y(228));
+ x.fillStyle='rgba(122,100,80,.7)';x.textAlign='left';x.font='10px Nunito';x.fillText('light',L+4,Y(200.5));x.fillText('2nd crack zone',L+4,Y(224));
+ x.font='11px Nunito';
+ if(s){
+  if(s.fcAt!==null){const end=s.t;x.fillStyle='rgba(219,167,63,.28)';x.fillRect(X(s.fcAt),T,X(end)-X(s.fcAt),ph);}
+  const mk=(t,l,col)=>{x.strokeStyle=col;x.setLineDash([4,3]);x.beginPath();x.moveTo(X(t),T);x.lineTo(X(t),T+ph);x.stroke();x.setLineDash([]);x.fillStyle=col;x.textAlign='left';x.font='800 11px Nunito';x.fillText(l,X(t)+4,T+8);x.font='11px Nunito';};
+  if(s.fcAt!==null)mk(s.fcAt,'1st crack','#a8741c');
+  if(s.scAt!==null)mk(s.scAt,'2nd crack','#a63a2a');
+  // ror
+  x.strokeStyle='#3f7f70';x.lineWidth=2;x.beginPath();let st=false;
+  hist.forEach(p=>{if(p.t<45)return;const yy=Yr(p.ror);if(!st){x.moveTo(X(p.t),yy);st=true}else x.lineTo(X(p.t),yy);});x.stroke();
+  // bt
+  x.strokeStyle='#c4572b';x.lineWidth=3;x.lineJoin='round';x.beginPath();
+  hist.forEach((p,i)=>{if(i===0)x.moveTo(X(p.t),Y(p.BT));else x.lineTo(X(p.t),Y(p.BT));});x.stroke();
+  if(hist.length){const p=hist[hist.length-1];x.fillStyle='#c4572b';x.beginPath();x.arc(X(p.t),Y(p.BT),4.5,0,6.283);x.fill();}
+ }
+ x.font='800 11px Nunito';x.textAlign='left';x.fillStyle='#c4572b';x.fillText('● bean temp',L+6,h-9);x.fillStyle='#3f7f70';x.fillText('● rate of rise (°C/min)',L+86,h-9);
+}
+
+/* ---------- audio ---------- */
+let ac=null,noise=null,rumble=null;
+function initAudio(){
+ if(ac)return;
+ try{ac=new (window.AudioContext||window.webkitAudioContext)();
+  const n=ac.sampleRate*2;noise=ac.createBuffer(1,n,ac.sampleRate);const d=noise.getChannelData(0);let last=0;
+  for(let i=0;i<n;i++){const wn=Math.random()*2-1;d[i]=wn;}
+ }catch(e){ac=null;}
+}
+function pop(kind){
+ if(!ac||muted)return;
+ try{const src=ac.createBufferSource();src.buffer=noise;
+  const bp=ac.createBiquadFilter();bp.type='bandpass';
+  const fc=kind==='fc';
+  bp.frequency.value=fc?(800+Math.random()*700):(2600+Math.random()*2200);bp.Q.value=fc?1.4:3;
+  const g=ac.createGain();const t=ac.currentTime;const vol=(fc?0.9:0.5)*(0.5+Math.random()*0.9);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+(fc?0.11:0.06));
+  src.connect(bp);bp.connect(g);g.connect(ac.destination);src.start(t,Math.random()*1.5,0.14);}catch(e){}
+}
+function startRumble(){
+ if(!ac||rumble)return;
+ try{const src=ac.createBufferSource();src.buffer=noise;src.loop=true;
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;
+  const g=ac.createGain();g.gain.value=muted?0:0.06;
+  src.connect(lp);lp.connect(g);g.connect(ac.destination);src.start();rumble={src:src,g:g};}catch(e){}
+}
+function stopRumble(){if(rumble){try{rumble.src.stop()}catch(e){}rumble=null}}
+$('mute').onclick=function(){muted=!muted;this.textContent=muted?'Sound off':'Sound on';this.setAttribute('aria-pressed',String(muted));if(rumble)rumble.g.gain.value=muted?0:0.06;};
+$('speed').onchange=function(){speed=+this.value;};
+
+/* ---------- roast flow ---------- */
+let popAcc=0,bannerT=0;
+function showBanner(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');}
+function startRoast(){
+ initAudio();if(ac&&ac.state==='suspended')ac.resume();
+ s=newRoast(sel);s.heat=+heatEl.value;s.heatEff=s.heat;
+ hist=[{t:0,BT:s.BT,ror:0}];lastRec=0;mode='roasting';
+ goBtn.disabled=true;dropBtn.disabled=false;drawBags();startRumble();
+ $('veil').classList.remove('on');
+}
+function dropRoast(reason){
+ if(mode!=='roasting')return;
+ mode='done';stopRumble();dropBtn.disabled=true;goBtn.disabled=false;goBtn.textContent='Roast again';
+ lastProfile=profile(s);lastBeanForCard=sel;
+ saveLog(lastProfile,sel);drawLog();drawBags();showResult(lastProfile,sel,reason);
+ $('phase').textContent='Dropped at '+Math.round(s.BT)+'°C. Cooling tray.';
+ $('warn').classList.remove('on');
+}
+goBtn.onclick=()=>{if(mode!=='roasting')startRoast();};
+dropBtn.onclick=()=>dropRoast();
+heatEl.oninput=()=>{$('heatOut').textContent=(heatEl.value/10).toFixed(1);if(s&&mode==='roasting')s.heat=+heatEl.value;};
+window.addEventListener('keydown',e=>{
+ if(e.target&&(e.target.tagName==='SELECT'))return;
+ if(mode==='roasting'){
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();heatEl.value=clamp(+heatEl.value+(e.key==='ArrowUp'?2:-2),0,100);heatEl.oninput();}
+  if(e.key==='d'||e.key==='D'){e.preventDefault();dropRoast();}
+ }
+});
+
+function fmt(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
+
+function updateHud(){
+ if(!s){$('rBT').innerHTML='–<span> °C</span>';return;}
+ $('rBT').innerHTML=Math.round(s.BT)+'<span> °C</span>';
+ $('rROR').innerHTML=(s.rorSm>=0?s.rorSm.toFixed(1):'0.0')+'<span> °C/min</span>';
+ $('rT').textContent=fmt(s.t);
+ $('rDev').innerHTML=s.fcAt===null?'–':fmt(s.devSec)+'<span> '+Math.round(100*s.devSec/s.t)+'%</span>';
+ $('air').textContent='Drum air: '+Math.round(s.Tair)+'°C (the drum lags your slider)';
+ if(mode==='roasting'){
+  let ph;
+  if(s.scAt!==null)ph='Second crack. Oils on the move, point of no return';
+  else if(s.fcAt!==null)ph=(s.devSec<14?'First crack! ':'')+'Development: flavour is being decided';
+  else if(s.BT<150)ph='Drying: beans soaking up the heat';
+  else ph='Maillard: browning, sweetness building';
+  $('phase').textContent=ph;
+  let w='';
+  if(s.BT>150&&s.rorSm<s.bakeT)w='Stalling. Add heat or it bakes';
+  else if(s.BT<145&&s.Tair>s.scorchT-6)w='Drum is roaring. Tipping risk';
+  else if(s.S>0.12)w='Smoke. This is getting dark';
+  const wb=$('warn');wb.textContent=w;wb.classList.toggle('on',!!w);
+ }
+ renderChem(s);
+}
+
+/* ---------- main loop ---------- */
+let lastTs=0;
+function frame(ts){
+ const dt=Math.min(0.1,(ts-lastTs)/1000||0.016);lastTs=ts;
+ if(mode==='roasting'&&s){
+  let rem=dt*speed;
+  const hadFc=s.fcAt!==null,hadSc=s.scAt!==null;
+  while(rem>0){const d=Math.min(0.5,rem);step(s,d);rem-=d;
+   if(s.t-lastRec>=1){lastRec=s.t;hist.push({t:s.t,BT:s.BT,ror:Math.max(0,s.rorSm)});}}
+  if(!hadFc&&s.fcAt!==null)showBanner('FIRST CRACK');
+  if(!hadSc&&s.scAt!==null)showBanner('SECOND CRACK');
+  // crack sounds
+  let rate=0;
+  if(s.fcAt!==null){const u=(s.t-s.fcAt)/70;if(u<1)rate+=9*(u<.12?u/.12:Math.pow(1-(u-.12)/.88,1.4));}
+  popAcc+=rate*dt;while(popAcc>=1){pop('fc');popAcc-=1;}
+  if(s.scAt!==null){const u=(s.t-s.scAt)/100;if(u<1){const r2=18*(u<.1?u/.1:Math.pow(1-(u-.1)/.9,1.3));if(Math.random()<r2*dt)pop('sc');}}
+  if(s.BT>=248)dropRoast('smoke');
+  else if(s.t>=1500)dropRoast('time');
+  else if(s.t>200&&s.BT<100)dropRoast('cold');
+ }
+ updateHud();drawDrum(dt);drawGraph();
+ requestAnimationFrame(frame);
+}
+
+/* ---------- result card ---------- */
+const PHR={floral:['floral','jasmine tea on a sunny windowsill'],citrus:['citrus','lemon zest and a squeeze of bergamot'],berry:['berry','crushed blueberries on warm toast'],stone:['stone fruit','apricot skin, still a little sun-warm'],tropical:['tropical','passionfruit and a faintly questionable cocktail'],winey:['winey','mulled wine, three days after the party'],honey:['honey','heather honey off a warm spoon'],caramel:['caramel','the dark edge of a toffee'],chocolate:['chocolate','cocoa nib and one square of dark chocolate'],nutty:['nutty','toasted hazelnut in its papery skin'],spice:['spice','cinnamon bark and a thought of clove'],smoke:['smoky','a bonfire two fields over'],bitter:['bitter','a brisk, pointed bitterness']};
+const FPH={grassy:['grassy','raw pea pods and a mown lawn'],cereal:['cereal','uncooked porridge'],sour:['sour','lemon pith, puckering'],baked:['flat','a biscuit that gave up halfway'],scorched:['scorched','singed rubber at the edges'],ashy:['ashy','a cold fireplace']};
+const CP={grassy:['cut grass','raw pea pods and a mown lawn'],cereal:['raw cereal','uncooked porridge'],sour:['sourness','lemon pith, puckering'],baked:['flatness','a biscuit that gave up halfway'],scorched:['burnt rubber','singed rubber at the edges'],ashy:['ash','a cold fireplace'],nocrack:['raw green bean','a warm garden shed'],cold:['barely warmed beans','beans that have been near a radiator'],char:['charcoal','the bottom of a barbecue'],fuel:['fuel','a cremation, but for beans']};
+function jn(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
+function noteText(p,w){
+ const i=w>.5?1:0;
+ const tags=Object.entries(p.tags).filter(([k,v])=>v>=2&&!(k==='bitter'&&v<4)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>PHR[k][i]);
+ const cr=p.crimes.slice().sort((a,b)=>b.sev-a.sev||((p.flaws[b.k]||0)-(p.flaws[a.k]||0)));
+ let t;
+ if(cr.length){
+  const bad=[];cr.forEach(c=>{const x=CP[c.k][i];if(bad.indexOf(x)<0)bad.push(x);});
+  const list=jn(bad.slice(0,3));
+  if(cr.some(c=>c.sev===2)){
+   t=(w<.34?'Dominated by ':w<.67?'Mostly ':'It tastes of ')+list+(w<.67?'.':', and not much else.');
+   if(tags.length)t+=w>.5?' Any '+tags[0]+' you think you can taste is a hallucination.':' A faint trace of '+tags[0]+' underneath, if you look hard.';
+  }else{
+   t=(w<.34?'Leading with ':w<.67?'Mostly ':'Opens on ')+list+(tags.length?(w>.5?', with a rumour of '+tags[0]+' somewhere behind it.':'. Some '+tags[0]+' behind that.'):'.');
+  }
+  return t.charAt(0).toUpperCase()+t.slice(1);
+ }
+ const fl=Object.entries(p.flaws).filter(([k,v])=>v>=3).sort((a,b)=>b[1]-a[1]).slice(0,1).map(([k])=>FPH[k][i]);
+ if(!tags.length)t=w>.5?'Honestly? It tastes like a question mark.':'Not much going on in the cup.';
+ else if(w<.34)t='Notes of '+jn(tags)+'.';
+ else if(w<.67)t=tags[0]+(tags[1]?' and '+tags[1]+' up front':' up front')+(tags[2]?', with '+tags[2]+' coming through.':'.');
+ else t='Opens on '+tags[0]+(tags[1]?', drifts into '+tags[1]:'')+(tags[2]?', and finishes on '+tags[2]:'')+'.';
+ t=t.charAt(0).toUpperCase()+t.slice(1);
+ if(fl.length)t+=w>.5?' Somewhere in the middle: '+fl[0]+'. It was not invited.':' Some '+fl[0]+' notes.';
+ return t;
+}
+function hints(p,st){
+ const h=[];
+ if(p.flaws.baked>=3)h.push('Your rate of rise stalled for too long, so the beans baked and flattened. Keep some heat on after the Maillard stage.');
+ if(p.flaws.scorched>=3)h.push('The drum air was too hot while the beans were still wet, so the outsides scorched. Start gentler.');
+ if(p.flaws.grassy>=3)h.push(st.fcAt===null?'First crack never arrived, so the beans never finished developing, hence green and grassy.':'Dropped only '+Math.round(p.dev)+'s after first crack. The beans never finished developing, hence green and grassy.');
+ else if(p.flaws.cereal>=2.5||p.flaws.sour>=2.5)h.push('A little more time after first crack would round off the raw, sharp edge. Around 60 to 90 seconds is a good starting point.');
+ if(p.flaws.ashy>=3||p.tags.smoke>=5)h.push('Deep into second crack. The sugars are charcoal now.');
+ const clean3=Object.values(p.flaws).every(v=>v<3);
+ if(clean3&&st.fcAt!==null&&p.DTR<0.10)h.push('Fruit-forward but quick: only '+Math.round(p.dev)+'s of development ('+Math.round(p.DTR*100)+'%). More time after first crack builds sweetness and body, but costs some florals. That trade is the whole game.');
+ if(clean3&&p.DTR>0.26)h.push('Long development: sweet and round, but most of the delicate fruit and florals are gone. Fine if that was the plan.');
+ if(!h.length&&clean3&&p.score>=78){
+  const top=Object.entries(p.tags).filter(([k])=>k!=='smoke'&&k!=='bitter').sort((x,y)=>y[1]-x[1])[0];
+  let s2='A clean roast: '+Math.round(p.DTR*100)+'% development'+(top&&top[1]>=3?', '+PHR[top[1]>=0?top[0]:'berry'][0]+' still leading':'');
+  if(st.bean.floral>=.3)s2+=', florals '+(p.ret.floral>=.7?'mostly intact':p.ret.floral>=.4?'partly intact':'mostly gone');
+  h.push(s2+'. What you taste is what the bean brought.');
+ }
+ if(!h.length)h.push('No disasters. Try changing one thing next time: heat before first crack, or drop time.');
+ return h.slice(0,3);
+}
+const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
+const ret=r=>r>=.8?'most of':r>=.5?'a good part of':'less than half of';
+function whyTag(k,p){
+ const r=p.ret,f=p.flaws;let t='';
+ if(p.maxBT<190&&k!=='smoke'&&k!=='bitter')return 'Barely roasted, so only a faint trace of what these beans could become. Aromatics are built by heat.';
+ if(k==='floral')t='Floral aromatics are the most fragile thing in the bean. '+cap(ret(r.floral))+' them survived.';
+ else if(k==='citrus')t='Bright citrus comes from the bean\'s acids. '+cap(ret(r.acid))+' them are left.';
+ else if(k==='berry'||k==='stone'||k==='tropical')t='Fruit esters the bean came with. '+cap(ret(r.ester))+' them survived the roast.';
+ else if(k==='winey')t='Ferment compounds left behind by the processing. '+cap(ret(r.ferm))+' them are still in the cup.';
+ else if(k==='honey')t='Raw sweetness not yet caramelised. Light roasts keep more of it.';
+ else if(k==='caramel')t='Sugars that browned during development. More time or heat builds more, until it tips into bitter.';
+ else if(k==='chocolate'||k==='nutty'||k==='spice')t='Built by Maillard browning in the middle of the roast. Steady time between drying and first crack builds more. The bean decides which note it becomes.';
+ else if(k==='smoke')t='The beans spent time at second-crack heat or beyond.';
+ else if(k==='bitter')t='Acids broke down and sugars began to char late in the roast.';
+ if(f.baked>=1.5&&['floral','citrus','berry','stone','tropical'].indexOf(k)>=0)t+=' A stall in the roast also flattened it.';
+ return t;
+}
+const WHYF={grassy:'Dropped before development finished, or before first crack ever arrived.',cereal:'Short development after first crack. The beans still taste a little raw.',sour:'The acids are still sharp because development was short.',baked:'The rate of rise sagged while the beans browned, so aromatics boiled off without developing. Flat, biscuity.',scorched:'The drum was too hot while the beans were still wet. The outsides cooked ahead of the insides.',ashy:'Roasted well past second crack. The sugars are charcoal.'};
+function whyBar(k,p){
+ if(k==='Acidity')return 'How much of the bean\'s acid is left: '+ret(p.ret.acid)+' it.'+(p.flaws.sour>=2?' Some of it is raw sharpness from short development.':'');
+ if(k==='Sweetness')return 'Sugars not yet spent, plus the caramel and browning that formed.';
+ if(k==='Body')return 'Grows with roast level and with how oily the bean is.';
+ return 'Broken-down acids plus charred sugar. It climbs quickly after second crack.';
+}
+function crimeWhy(c){
+ const base=(c.sev===2?'A felony':'A misdemeanour')+': '+c.pts+' points off the cup score, the "wtf is this" deduction. ';
+ if(c.k==='nocrack'||c.k==='cold')return base+'The beans never really roasted.';
+ if(c.k==='char'||c.k==='fuel')return base+'Roasted far past second crack.';
+ return base+'That flaw passed '+(c.sev===2?'three quarters':'half')+' of its bar.';
+}
+function showResult(p,b,reason){
+ const WHY=[];
+ const sw=rc(p.dropBT,0);
+ const topTags=Object.entries(p.tags).filter(([k,v])=>v>=1.5).sort((a,b)=>b[1]-a[1]).slice(0,7);
+ const fl=Object.entries(p.flaws).filter(([k,v])=>v>=2);
+ const restA=Math.round(5-3*p.R),restB=Math.round(14-7*p.R);
+ const html=
+ '<div class="top2"><div class="swatch" style="background:'+sw+'"></div><div><h2 id="resTitle">'+b.name+'</h2><div class="sub">'+b.proc+' · '+p.level+' roast'+(reason==='smoke'?' · smoke alarm, auto-dropped':reason==='time'?' · time limit, auto-dropped':reason==='cold'?' · the beans gave up, auto-dropped':'')+'</div></div><div class="score why" tabindex="0" data-w="'+(WHY.push('Rewards clear flavours across several families, balance, clean development and a sensible development ratio. Penalises flaws, smoke and heavy bitterness. Fussier beans have a higher ceiling.')-1)+'"><div><b>'+p.score+'</b><small>cup score</small></div></div></div>'+
+ '<div class="stats"><div>Total<b>'+fmt(p.total)+'</b></div><div>First crack<b>'+(s.fcAt!==null?fmt(s.fcAt):'none')+'</b></div><div class="why" tabindex="0" data-w="'+(WHY.push('Development time ratio: the share of the roast spent after first crack. Light roasts often sit around 15 to 22 percent.')-1)+'">Development<b>'+fmt(p.dev)+' · '+Math.round(p.DTR*100)+'%</b></div><div>Drop<b>'+Math.round(p.dropBT)+'°C</b></div></div>'+
+ (topTags.length?topTags.map(([k,v])=>'<div class="tag why" tabindex="0" data-w="'+(WHY.push(whyTag(k,p))-1)+'"><span>'+PHR[k][0]+'</span><i><u style="width:'+(v*10)+'%"></u></i></div>').join(''):'<div class="sub">Nothing much came through.</div>')+
+ (p.crimes.length?'<div class="crimes"><h3>Coffee crimes</h3>'+p.crimes.map(c=>'<div class="crime'+(c.sev===2?' f':'')+' why" tabindex="0" data-w="'+(WHY.push(crimeWhy(c))-1)+'"><span><b>'+(c.sev===2?'Felony':'Misdemeanour')+'</b>'+c.msg+'</span><em>−'+c.pts+'</em></div>').join('')+'</div>':'')+
+ (fl.length?'<div class="flaws">'+fl.map(([k])=>'<span class="stamp why" tabindex="0" data-w="'+(WHY.push(WHYF[k])-1)+'">'+FPH[k][0]+'</span>').join('')+'</div>':'')+
+ '<div class="cup">'+[['Acidity',p.bars.acidity],['Sweetness',p.bars.sweetness],['Body',p.bars.body],['Bitterness',p.bars.bitterness]].map(r=>'<div class="why" tabindex="0" data-w="'+(WHY.push(whyBar(r[0],p))-1)+'">'+r[0]+'<i><u style="width:'+(r[1]*10)+'%"></u></i></div>').join('')+'</div>'+
+ '<div class="insp" id="insp"><b>Hover or tap</b> a flavour, stamp, bar or the score to see where it came from.</div><div class="note" id="note" aria-live="polite"></div>'+
+ '<div class="wank"><span>sensible</span><input type="range" id="wank" min="0" max="100" value="20" aria-label="Tasting note style, sensible to wanky"><span>wanky</span></div>'+
+ '<ul class="hints">'+hints(p,s).map(t=>'<li>'+t+'</li>').join('')+'</ul>'+
+ '<div class="rest">Let it rest and degas: best between day '+restA+' and day '+restB+'.</div>'+
+ '<div class="resbtns"><button class="btn go" id="again" type="button">Roast again</button><button class="btn alt" id="curve" type="button">Look at the curve</button></div>';
+ $('res').innerHTML=html;$('veil').classList.add('on');
+ const show=e=>{const el=e.target.closest&&e.target.closest('[data-w]');if(!el)return;const prev=$('res').querySelector('.why.on');if(prev)prev.classList.remove('on');el.classList.add('on');$('insp').textContent=WHY[+el.dataset.w];};
+ ['mouseover','focusin','click'].forEach(ev=>$('res').addEventListener(ev,show));
+ const upd=()=>{$('note').textContent=noteText(p,$('wank').value/100);};
+ $('wank').oninput=upd;upd();
+ $('again').onclick=()=>{$('veil').classList.remove('on');mode='idle';s=null;hist=[];goBtn.textContent='Charge the drum';renderChem(newRoast(sel));$('phase').textContent='Pick a bag, then charge the drum';drawBags();};
+ $('curve').onclick=()=>{$('veil').classList.remove('on');};
+}
+
+/* ---------- roast log (light, per browser) ---------- */
+function loadLog(){try{return JSON.parse(localStorage.getItem('roastery-log-v1')||'[]')}catch(e){return []}}
+let LOG=loadLog();
+function saveLog(p,b){
+ const top=Object.entries(p.tags).filter(([k,v])=>v>=3).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k])=>PHR[k][0]);
+ LOG.unshift({bean:b.name,level:p.level,score:p.score,col:rc(p.dropBT,0),top:top});LOG=LOG.slice(0,8);
+ try{localStorage.setItem('roastery-log-v1',JSON.stringify(LOG))}catch(e){}
+}
+function drawLog(){
+ const host=$('log');
+ if(!LOG.length){host.innerHTML='<div class="empty">Nothing roasted yet. Slips pin up here after each drop.</div>';return;}
+ host.innerHTML=LOG.map((r,i)=>'<div class="slip" style="--r:'+((i%3)-1)*1.6+'deg"><span class="sw" style="background:'+r.col+'"></span><b>'+r.bean+'</b><br>'+r.level+' · '+r.score+'<br><span style="color:#7a6450">'+(r.top.length?r.top.join(', '):'quiet cup')+'</span></div>').join('');
+}
+
+/* ---------- boot ---------- */
+buildChem();drawBags();renderChem(newRoast(sel));drawLog();resize();heatEl.oninput();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
