@@ -21,6 +21,12 @@ h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0}
 header.top{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;flex-wrap:wrap}
 header.top h1{font-size:26px;letter-spacing:.3px}
 header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b08f;margin-left:8px}
+.rname{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;border-bottom:2px dashed transparent}
+.rname:hover,.rname:focus-visible{border-bottom-color:#c9b08f;outline:none}
+.rname i{font-style:normal;font-size:15px;color:#c9b08f;margin-left:6px;vertical-align:3px}
+.rnamein{font:inherit;font-size:22px;color:var(--ink);background:var(--cream);border:0;border-radius:8px;padding:2px 8px;width:min(360px,60vw)}
+.ticket .tier.rp{background:var(--teal);color:var(--cream);border-color:var(--teal);margin-left:4px}
+.ticket .tier.bl{background:var(--mustard);color:var(--ink);border-color:var(--mustard);margin-left:4px}
 .tools{display:flex;gap:8px;align-items:center;font-size:13px;color:#d9c3a3}
 .tools{flex-wrap:wrap}
 .tools select,.tools button{font:inherit;background:var(--wood2);color:var(--cream);border:1px solid #5a4030;border-radius:999px;padding:6px 12px;cursor:pointer}
@@ -34,7 +40,7 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1>Roastery <small>roast toy v0.7</small></h1>
+  <h1><button type="button" class="rname" id="rname" title="Name your roastery">Roastery</button><small>roast toy v0.8</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
     <button type="button" role="tab" id="tabShop" aria-selected="false" aria-controls="view-shop">Merchant</button>
@@ -1110,13 +1116,29 @@ function loadTrade(){let d=null;try{d=JSON.parse(localStorage.getItem(TRADE_KEY)
  if(!d||typeof d!=='object')d={};if(typeof d.wallet!=='number')d.wallet=0;
  ['rep','delights'].forEach(k=>{if(!d[k]||typeof d[k]!=='object')d[k]={};});
  if(!Array.isArray(d.orders))d.orders=[];if(!Array.isArray(d.news))d.news=[];
- ['good','met'].forEach(k=>{if(!d[k]||typeof d[k]!=='object')d[k]={};});return d;}
+ ['good','met','loved'].forEach(k=>{if(!d[k]||typeof d[k]!=='object')d[k]={};});return d;}
 let TRADE=loadTrade();
+setTimeout(drawRName,0);
 const saveTrade=()=>{try{localStorage.setItem(TRADE_KEY,JSON.stringify(TRADE))}catch(e){}};
 const buyerOf=o=>BUYERS.find(b=>b.id===o.buyerId);
-const briefOf=o=>{const b=buyerOf(o);return b&&b.briefs[o.brief];};
+const briefOf=o=>{const b=buyerOf(o);return b&&(o.rb||b.briefs[o.brief]);};
 const repOf=id=>typeof TRADE.rep[id]==='number'?TRADE.rep[id]:2;
-const pickLine=(b,m)=>b.lines[m][Math.floor(Math.random()*b.lines[m].length)];
+/* ---------- your roastery's name: kept across new games. Buyers use it ({roastery} in their lines) ---------- */
+const RNAME_KEY='roastery-name-v1';
+let RNAME='';try{RNAME=(localStorage.getItem(RNAME_KEY)||'').slice(0,40);}catch(e){}
+const rname=()=>RNAME||'your roastery';
+function drawRName(){$('rname').innerHTML=(RNAME?esc2(RNAME):'Roastery')+'<i aria-hidden="true">✎</i>';$('rname').title=RNAME?'Rename your roastery':'Name your roastery';document.title=(RNAME?RNAME+' · ':'')+'Roastery: roast coffee, win rosettes, decorate the board';}
+$('rname').onclick=()=>{
+ const h=$('rname'),inp=document.createElement('input');inp.className='rnamein';inp.maxLength=40;inp.value=RNAME;inp.placeholder='Name your roastery';inp.setAttribute('aria-label','Roastery name');
+ h.replaceWith(inp);inp.focus();let done=false;
+ const fin=keep=>{if(done)return;done=true;if(keep){RNAME=inp.value.trim().slice(0,40);try{localStorage.setItem(RNAME_KEY,RNAME)}catch(e){}}
+  inp.replaceWith(h);drawRName();drawOrders();if(keep&&RNAME)showBanner(RNAME.toUpperCase());};
+ inp.onkeydown=e=>{if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false);};inp.onblur=()=>fin(true);
+};
+const LINE_FALLBACK={repeat:['Another batch of {blend}, please. Same as last time.'],discontinued:['We\'ve been buying {blend} since day {since}. What happened?']};
+function pickLine(b,m,vars){const l=(b.lines[m]&&b.lines[m].length)?b.lines[m]:LINE_FALLBACK[m];
+ const v=Object.assign({roastery:rname()},vars||{});
+ return l[Math.floor(Math.random()*l.length)].replace(/\{(roastery|blend|since)\}/g,(a,k)=>v[k]!=null?v[k]:a);}
 /* the ladder: tier 1 orders from day one; each buyer above waits for enough good deliveries to the tier below */
 const lowestTier=()=>BUYERS.reduce((m,b)=>Math.min(m,b.tier),99);
 const goodAt=tier=>TRADE.good[tier]||0;
@@ -1130,20 +1152,29 @@ function nextRung(){
  return{tier:tier,need:need,who:rung.map(b=>b.kind.toLowerCase())};}
 function spawnOrder(only){
  const open=TRADE.orders.map(o=>o.buyerId+'/'+o.brief);
- const opts=[];BUYERS.filter(b=>only?b===only:isOpen(b)).forEach(b=>b.briefs.forEach((br,i)=>{if(open.indexOf(b.id+'/'+i)<0)opts.push({b:b,i:i,w:Math.max(0.3,1+repOf(b.id)/4)/b.briefs.length});}));
+ const opts=[];BUYERS.filter(b=>only?b===only:isOpen(b)).forEach(b=>{const like=Math.max(0.3,1+repOf(b.id)/4);
+  b.briefs.forEach((br,i)=>{if(open.indexOf(b.id+'/'+i)<0)opts.push({b:b,i:i,w:like/b.briefs.length});});
+  // a buyer who loved one of your blends asks for it again, by name (one repeat order at a time)
+  if(TRADE.loved[b.id]&&!only&&!TRADE.orders.some(o=>o.buyerId===b.id&&o.rb))opts.push({b:b,i:-1,w:like*0.6});});
  if(!opts.length)return false;
  let r=Math.random()*opts.reduce((a,o)=>a+o.w,0),o=opts[0];for(const x of opts){r-=x.w;if(r<=0){o=x;break;}}
- TRADE.orders.push({id:'o'+Date.now().toString(36)+Math.floor(Math.random()*1e4),buyerId:o.b.id,brief:o.i,placed:SHELF.day,due:SHELF.day+o.b.patience});
+ const mem=o.i<0?TRADE.loved[o.b.id]:null;
+ TRADE.orders.push({id:'o'+Date.now().toString(36)+Math.floor(Math.random()*1e4),buyerId:o.b.id,brief:o.i,placed:SHELF.day,due:SHELF.day+o.b.patience,
+  rb:mem?repeatBrief(mem,pickLine(o.b,'repeat',{blend:mem.name,since:mem.since})):undefined});
  return true;
 }
+// a repeat order that never came: they stop expecting that blend
+function forget(b,name){if(TRADE.loved[b.id]&&TRADE.loved[b.id].name===name)delete TRADE.loved[b.id];}
 function tradeBoot(){if(!BUYERS.length)return;meetNew();if(!TRADE.started){TRADE.started=true;spawnOrder();spawnOrder();}saveTrade();}
 function tradeNewDay(){
  if(!BUYERS.length)return;
  TRADE.news=[];
  TRADE.orders=TRADE.orders.filter(o=>{const b=buyerOf(o);if(!b)return true; // buyer missing from the file: keep, hidden
-  if(SHELF.day>o.due){TRADE.rep[b.id]=repOf(b.id)-1;TRADE.news.push({who:b.name,text:'gave up waiting.',q:pickLine(b,'expired')});return false;}return true;});
+  if(SHELF.day>o.due){TRADE.rep[b.id]=repOf(b.id)-1;
+   if(o.rb){TRADE.news.push({who:b.name,text:'gave up waiting for '+o.rb.like.name+'.',q:pickLine(b,'discontinued',{blend:o.rb.like.name,since:o.rb.like.since})});forget(b,o.rb.like.name);}
+   else TRADE.news.push({who:b.name,text:'gave up waiting.',q:pickLine(b,'expired')});return false;}return true;});
  const live=()=>TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o)).length;
- meetNew().forEach(b=>{TRADE.news.push({who:b.name,text:'has heard about you and sent their first order.'});spawnOrder(b);});
+ meetNew().forEach(b=>{TRADE.news.push({who:b.name,text:'has heard about '+(RNAME||'you')+' and sent their first order.'});spawnOrder(b);});
  while(live()<2&&spawnOrder()){} // stops if every brief is already open (tiny buyer files)
  if(live()<ORDERS_MAX&&Math.random()<0.55&&spawnOrder()){TRADE.news.push({who:buyerOf(TRADE.orders[TRADE.orders.length-1]).name,text:'sent a new order.'});}
  saveTrade();
@@ -1154,12 +1185,12 @@ function drawOrders(){
  const sec=$('orders');sec.hidden=!BUYERS.length;if(!BUYERS.length)return;
  $('till').textContent='£'+TRADE.wallet+' in the till';if($('shopTill'))$('shopTill').textContent='£'+TRADE.wallet+' in the till';
  const nr=nextRung();
- $('ladder').innerHTML=nr?'Next rung: <b>'+nr.need+' more good deliver'+(nr.need===1?'y':'ies')+'</b> (happy or delighted) to tier '+(nr.tier-1)+' buyers, and the '+[...new Set(nr.who)].join(' and ')+' start ordering.':'Everyone knows your name now.';
+ $('ladder').innerHTML=nr?'Next rung: <b>'+nr.need+' more good deliver'+(nr.need===1?'y':'ies')+'</b> (happy or delighted) to tier '+(nr.tier-1)+' buyers, and the '+[...new Set(nr.who)].join(' and ')+' start ordering.':(RNAME?'Everyone knows '+esc2(RNAME)+' now.':'Everyone knows your name now.');
  $('news').innerHTML=TRADE.news.map(n=>'<p><b>'+esc2(n.who)+'</b> '+esc2(n.text)+(n.q?' <q>'+esc2(n.q)+'</q>':'')+'</p>').join('');
  const live=TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o));
  const busy=mode==='roasting'?' disabled title="Hands on the roaster. Orders can wait."':'';
  $('tickets').innerHTML=live.length?live.map((o,i)=>{const b=buyerOf(o),br=briefOf(o),left=o.due-SHELF.day;
-  return '<div class="ticket" style="--r:'+((i%3)-1)*0.8+'deg"><span class="tier">TIER '+b.tier+'</span><div class="who">'+esc2(b.name)+'</div><div class="kind">'+esc2(b.kind)+'</div>'+
+  return '<div class="ticket" style="--r:'+((i%3)-1)*0.8+'deg">'+(o.rb?'<span class="tier rp" title="They loved this blend. They want it again, and they will notice if it changes.">REPEAT</span>':br.blend?'<span class="tier bl" title="It has to be a blend from the Blend bench.">BLEND</span>':'')+'<span class="tier">TIER '+b.tier+'</span><div class="who">'+esc2(b.name)+'</div><div class="kind">'+esc2(b.kind)+'</div>'+
    '<div class="brief">"'+esc2(br.text)+'"</div>'+
    '<div class="meta"><span class="due'+(left<=1?' soon':'')+'">'+(left<=0?'Due today':left===1?'Due tomorrow':'Due in '+left+' days')+'</span><span>pays ~£'+b.pays+'</span><span class="rep" title="How much they like you">'+repDots(repOf(b.id))+'</span></div>'+
    '<div class="row2"><button type="button" data-send="'+o.id+'"'+busy+'>Send a bag</button><button type="button" class="pass" data-pass="'+o.id+'"'+busy+' title="Turn it down politely. No hard feelings, no money.">Pass</button></div></div>';}).join('')
@@ -1170,7 +1201,9 @@ $('tickets').addEventListener('click',e=>{
  if(ps&&mode!=='roasting'){
   if(ps.dataset.arm!=='1'){ps.dataset.arm='1';ps.textContent='Sure?';setTimeout(()=>{if(ps.isConnected){ps.dataset.arm='0';ps.textContent='Pass';}},2500);return;}
   const o=TRADE.orders.find(x=>x.id===ps.dataset.pass);if(!o)return;const b=buyerOf(o);
-  TRADE.orders=TRADE.orders.filter(x=>x!==o);TRADE.news.push({who:b.name,text:'took the no gracefully. Next time, maybe.'});saveTrade();drawOrders();return;}
+  TRADE.orders=TRADE.orders.filter(x=>x!==o);
+  if(o.rb){TRADE.news.push({who:b.name,text:'heard '+o.rb.like.name+' is off the menu.',q:pickLine(b,'discontinued',{blend:o.rb.like.name,since:o.rb.like.since})});forget(b,o.rb.like.name);}
+  else TRADE.news.push({who:b.name,text:'took the no gracefully. Next time, maybe.'});saveTrade();drawOrders();return;}
  const btn=e.target.closest('[data-send]');if(!btn||mode==='roasting')return;
  const o=TRADE.orders.find(x=>x.id===btn.dataset.send);if(!o)return;pickBag(o);
 });
@@ -1190,13 +1223,17 @@ function pickBag(o){
 function deliver(o,x){
  if(!x)return;
  const b=buyerOf(o),br=briefOf(o),age=SHELF.day-bagBase(x);
- const p=bagTaste(x,SHELF.day),j=judge(b,br,p);
+ const p=bagTaste(x,SHELF.day),j=judge(b,br,p,{label:bagName(x)});
  // the bag is gone, the order is done, money and reputation move
  SHELF.batches=SHELF.batches.filter(y=>y.id!==x.id);saveShelf();
  TRADE.orders=TRADE.orders.filter(y=>y.id!==o.id);
  TRADE.wallet+=j.pay;TRADE.rep[b.id]=Math.max(-2,Math.min(10,repOf(b.id)+j.rep));
  if(j.verdict==='delighted')TRADE.delights[b.id]=(TRADE.delights[b.id]||0)+1;
- if(j.verdict==='delighted'||j.verdict==='happy')TRADE.good[b.tier]=goodAt(b.tier)+1;
+ const good=j.verdict==='delighted'||j.verdict==='happy';
+ if(good)TRADE.good[b.tier]=goodAt(b.tier)+1;
+ // a blend they liked sticks in their mind: they'll ask for it again by name (a repeat order keeps the original memory)
+ let remembered=false;
+ if(good&&x.blend&&!o.rb){const old=TRADE.loved[b.id];TRADE.loved[b.id]=Object.assign(blendMemory(p,x.name),{since:old&&old.name===x.name?old.since:SHELF.day});remembered=!old||old.name!==x.name;}
  const newcomers=meetNew();newcomers.forEach(nb=>{TRADE.news.push({who:nb.name,text:'has heard about you and sent their first order.'});spawnOrder(nb);});
  saveTrade();
  const won=[];
@@ -1209,7 +1246,8 @@ function deliver(o,x){
   '<div class="quote">"'+esc2(pickLine(b,j.verdict))+'"</div>'+
   '<ul class="checks">'+j.checks.map(c=>'<li class="'+(c.ok===true?'y':c.ok==='half'?'h':'n')+'">'+esc2(c.text)+'</li>').join('')+'</ul>'+
   '<div class="paid"><span>'+(j.pay?'+£'+j.pay:'£0')+'</span><span>'+(j.rep>0?'They like you more':j.rep<0?'They like you less':'They feel the same about you')+'</span></div>'+
-  (newcomers.length?'<div class="wordnews">Word gets around. <b>'+newcomers.map(nb=>esc2(nb.name)).join('</b> and <b>')+'</b> '+(newcomers.length===1?'has':'have')+' heard about you. Their first order is already in the book.</div>':'')+
+  (remembered?'<div class="wordnews"><b>'+esc2(b.name)+'</b> will remember <b>'+esc2(x.name)+'</b>. Expect them to ask for it again, by name, and to notice if it changes.</div>':'')+
+  (newcomers.length?'<div class="wordnews">Word gets around'+(RNAME?' about <b>'+esc2(RNAME)+'</b>':'')+'. <b>'+newcomers.map(nb=>esc2(nb.name)).join('</b> and <b>')+'</b> '+(newcomers.length===1?'has':'have')+' heard about you. Their first order is already in the book.</div>':'')+
   '<div id="wonHost"></div>'+
   '<div class="resbtns"><button class="btn go" id="dealDone" type="button">'+(j.verdict==='refused'?'Ouch':j.verdict==='meh'?'Fair enough':'Lovely')+'</button></div>';
  celebrate(won);

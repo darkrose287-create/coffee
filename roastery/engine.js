@@ -295,6 +295,8 @@ const TAG_FAMILIES={fruity:['berry','stone','tropical'],sweet:['honey','caramel'
 const TAG_WORDS={floral:'florals',citrus:'citrus',berry:'berry',stone:'stone fruit',tropical:'tropical fruit',winey:'winey ferment',honey:'honey',caramel:'caramel',chocolate:'chocolate',nutty:'nuttiness',spice:'spice',smoke:'smoke',bitter:'bitterness',fruity:'fruit',sweet:'sweetness (honey or caramel)',roasty:'chocolate, nuts or spice'};
 const BAR_KEYS=['acidity','sweetness','body','bitterness'];
 const MOODS=['delighted','happy','meh','refused','expired'];
+// optional moods: what they say when re-ordering a blend they loved, and when it stops coming. {blend} = the blend's name, {since} = the day they first loved it
+const MOODS_OPT=['repeat','discontinued'];
 function tagValue(p,k){return TAG_FAMILIES[k]?Math.min(10,TAG_FAMILIES[k].reduce((a,x)=>a+(p.tags[x]||0),0)):(p.tags[k]||0);}
 
 function checkBuyers(list){
@@ -315,18 +317,20 @@ function checkBuyers(list){
   else{num(b.tolerance.gassy,0,10,'tolerance.gassy',bad);num(b.tolerance.stale,0,10,'tolerance.stale',bad);}
   if(!b.lines||typeof b.lines!=='object')bad.push('lines should be a { ... } group of moods');
   else{MOODS.forEach(m=>{const l=b.lines[m];if(!Array.isArray(l)||!l.length||!l.every(isText))bad.push('lines.'+m+' should be a list of sayings in [ "quotes" ]');});
-   for(const m in b.lines)if(MOODS.indexOf(m)<0)warnings.push(who+': lines has a mood "'+m+'", which the game doesn\'t use. Moods are '+MOODS.join(', ')+'.');}
+   MOODS_OPT.forEach(m=>{const l=b.lines[m];if(l!==undefined&&(!Array.isArray(l)||!l.length||!l.every(isText)))bad.push('lines.'+m+' should be a list of sayings in [ "quotes" ] (or leave it out)');});
+   for(const m in b.lines)if(MOODS.indexOf(m)<0&&MOODS_OPT.indexOf(m)<0)warnings.push(who+': lines has a mood "'+m+'", which the game doesn\'t use. Moods are '+MOODS.concat(MOODS_OPT).join(', ')+'.');}
   if(!Array.isArray(b.briefs)||!b.briefs.length)bad.push('briefs should be a list with at least one order in it');
   else b.briefs.forEach((r,j)=>{
    const w='brief '+(j+1);
    if(!r||typeof r!=='object'){bad.push(w+' is not a { ... } block');return;}
    if(!isText(r.text))bad.push(w+' needs a "text"');
    num(r.minScore,0,100,w+' minScore',bad);
+   if(r.blend!==undefined&&typeof r.blend!=='boolean')bad.push(w+' blend should be true or false (no quotes)');
    if(r.want!==undefined){if(!r.want||typeof r.want!=='object')bad.push(w+' want should be a { ... } group');
     else for(const k in r.want){if(!(k in TAG_WORDS))bad.push(w+' wants "'+k+'", which isn\'t a flavour the game knows');else num(r.want[k],0,10,w+' want.'+k,bad);}}
    ['min','max'].forEach(mm=>{if(r[mm]===undefined)return;if(!r[mm]||typeof r[mm]!=='object'){bad.push(w+' '+mm+' should be a { ... } group');return;}
     for(const k in r[mm]){if(BAR_KEYS.indexOf(k)<0)bad.push(w+' '+mm+' has "'+k+'", which isn\'t a cup bar ('+BAR_KEYS.join(', ')+')');else num(r[mm][k],0,10,w+' '+mm+'.'+k,bad);}});
-   for(const k in r)if(['text','want','min','max','minScore'].indexOf(k)<0)warnings.push(who+': '+w+' has "'+k+'", which the game doesn\'t use. Typo?');
+   for(const k in r)if(['text','want','min','max','minScore','blend'].indexOf(k)<0)warnings.push(who+': '+w+' has "'+k+'", which the game doesn\'t use. Typo?');
   });
   for(const k in b)if(KNOWN.indexOf(k)<0)warnings.push(who+': has "'+k+'", which the game doesn\'t use. Typo?');
   if(isText(b.id)){if(ids[b.id])bad.push('id "'+b.id+'" is already used by '+ids[b.id]);else ids[b.id]=b.name||('buyer '+(i+1));}
@@ -340,7 +344,15 @@ let BUYER_CHECK;try{BUYER_CHECK=checkBuyers(dataList('buyers'));}catch(e){if(!IN
 const BUYERS=BUYER_CHECK.ok;
 
 // Judge one bag (p = profile at its current age) against one brief. Returns the verdict and every check, in words.
-function judge(buyer,brief,p){
+/* What a buyer remembers about a blend they loved: its name, its strongest flavours, its bars and score.
+   A repeat order is judged on tasting like that again (brief.like), and on the label (opts.label). */
+function blendMemory(p,name){
+ const tags={};for(const k in p.tags)tags[k]=Math.round(p.tags[k]*10)/10;
+ const bars={};BAR_KEYS.forEach(k=>bars[k]=Math.round(p.bars[k]*10)/10);
+ return{name:name,tags:tags,bars:bars,score:p.score};
+}
+function repeatBrief(mem,text){return{text:text,like:mem,minScore:Math.max(35,mem.score-6)};}
+function judge(buyer,brief,p,opts){
  const checks=[];let pts=0,max=0;
  const add=(ok,text,gain,loss,weight)=>{checks.push({ok:ok,text:text});max+=weight;pts+=ok===true?gain:ok==='half'?gain/2:-loss;};
  // crimes: refused outright if worse than they tolerate; tolerated ones still cost a little
@@ -351,6 +363,16 @@ function judge(buyer,brief,p){
   return{verdict:'refused',checks:checks,pay:0,rep:-1,ratio:-1};
  }
  p.crimes.forEach(c=>{checks.push({ok:false,text:'They let a misdemeanour slide: "'+c.msg+'"'});pts-=1;});
+ if(brief.blend)add(!!p.blend,'Wanted a blend: '+(p.blend?'and got one':'this is a single origin'),2,2,2);
+ if(brief.like){const L=brief.like;
+  for(const k in L.tags){if(L.tags[k]<1.5)continue;const v=p.tags[k]||0,d=Math.abs(v-L.tags[k]),ok=d<=0.9?true:d<=1.6?'half':false;
+   add(ok,'The '+TAG_WORDS[k]+' they remember: '+(ok===true?'spot on':ok==='half'?'close, not quite':v<L.tags[k]?'where did it go?':'far too much of it now'),2,3,2);}
+  for(const k in p.tags){const was=L.tags[k]||0;if(was<1.5&&p.tags[k]>=2.5&&p.tags[k]-was>=1.5)add(false,'Something new crept in: '+TAG_WORDS[k]+'. Not what they ordered.',0,3,1);}
+  BAR_KEYS.forEach(k=>{const v=p.bars[k],d=Math.abs(v-L.bars[k]),ok=d<=1?true:d<=2?'half':false;
+   add(ok,k.charAt(0).toUpperCase()+k.slice(1)+' like last time: '+(ok===true?'yes':ok==='half'?'nearly':v<L.bars[k]?'less than before':'more than before'),1,2,1);});
+  if(opts&&typeof opts.label==='string'){if(opts.label===L.name)checks.push({ok:true,text:'Same name on the bag. A familiar label goes a long way.'});
+   else{checks.push({ok:false,text:'The bag says "'+opts.label+'", not '+L.name+'. They noticed.'});pts-=1;}}
+ }
  const want=brief.want||{};
  for(const k in want){const v=tagValue(p,k),need=want[k];
   const ok=v>=need?true:v>=need*0.5?'half':false;
@@ -403,4 +425,4 @@ function kitFor(ownedIds){
 }
 const FULL_KIT=kitFor(UPGRADES.map(u=>u.id));
 
-if(typeof module!=='undefined')module.exports={BLEND,blendProfile,blendWindow,scoreCup,BEANS,UPGRADES,UPGRADE_CHECK,checkUpgrades,kitFor,STARTER_KIT,CLASSIC_KIT,FULL_KIT,coast,chem,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
+if(typeof module!=='undefined')module.exports={blendMemory,repeatBrief,MOODS_OPT,BLEND,blendProfile,blendWindow,scoreCup,BEANS,UPGRADES,UPGRADE_CHECK,checkUpgrades,kitFor,STARTER_KIT,CLASSIC_KIT,FULL_KIT,coast,chem,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};

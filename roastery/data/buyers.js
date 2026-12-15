@@ -25,6 +25,10 @@
               "gassy" is too fresh, "stale" is too old
    lines      what they say back. A few per mood; the game picks one.
               Moods: delighted, happy, meh, refused, expired (you missed it)
+              Optional: repeat (re-ordering a blend they loved) and
+              discontinued (that repeat order never came). In those,
+              {blend} is the blend's name and {since} the day they first
+              loved it. In any line, {roastery} is your roastery's name.
 
    briefs     the orders they can place. Each one has:
      text      what the order says
@@ -37,6 +41,7 @@
                acidity, sweetness, body, bitterness
      max       cup bars that must be at most this
      minScore  the lowest cup score they'll be happy with
+     blend     optional. true = it has to be a blend (from the Blend bench)
    want, min and max can be left out or left empty: { }
    ===================================================================== */
 
@@ -56,7 +61,7 @@ ROASTERY_DATA.buyers = [
     "lines": {
       "delighted": [
         "Our buyer said 'that's nice'. In nine years he has never said that.",
-        "Shelf it! Put a gold sticker on it! We don't have gold stickers! Order some!"
+        "Shelf it! Put a gold sticker on it! We don't have gold stickers! Order some! With {roastery} on them!"
       ],
       "happy": [
         "Brown, bagged, on time. Perfect.",
@@ -73,6 +78,14 @@ ROASTERY_DATA.buyers = [
       "expired": [
         "The pallet slot went to someone else.",
         "Our system auto-cancelled you. Nobody here noticed."
+      ],
+      "repeat": [
+        "Reorder: {blend}. Same again. Our customers fear change.",
+        "The system says {blend} is selling. Send more {blend}."
+      ],
+      "discontinued": [
+        "We've stocked {blend} since day {since}. Customers are writing in. One of them wrote in crayon.",
+        "No {blend}? Head office wants to know what happened. So do we."
       ]
     },
     "briefs": [
@@ -86,6 +99,11 @@ ROASTERY_DATA.buyers = [
         "text": "Own-brand 'Smooth Breakfast'. No surprises.",
         "max": { "acidity": 6 },
         "minScore": 48
+      },
+      {
+        "text": "Own-brand Breakfast Blend. It has to actually be a blend this time. Legal said.",
+        "blend": true,
+        "minScore": 55
       }
     ]
   },
@@ -120,6 +138,14 @@ ROASTERY_DATA.buyers = [
       "expired": [
         "We filled the hopper with something from a cash-and-carry. Sorry.",
         "The machine sat empty and judged us all."
+      ],
+      "repeat": [
+        "The night shift wants {blend} again. They were very specific. And very tired.",
+        "More {blend}, please. The machine's been humming."
+      ],
+      "discontinued": [
+        "We've had {blend} since day {since}. Now the machine just sighs.",
+        "A lorry driver asked for {blend} by name. We had nothing. He cried a bit."
       ]
     },
     "briefs": [
@@ -159,7 +185,7 @@ ROASTERY_DATA.buyers = [
       ],
       "happy": [
         "Lovely. Goes through milk like a dream.",
-        "Customers are happy, which means we're happy."
+        "Customers keep asking who {roastery} is. We say 'a friend'."
       ],
       "meh": [
         "It's... fine? We'll use it. Next one better, yeah?",
@@ -172,6 +198,14 @@ ROASTERY_DATA.buyers = [
       "expired": [
         "We waited, then bought from the bloke down the road. He's worse, you know.",
         "Had to close the espresso bar early. Thanks for that."
+      ],
+      "repeat": [
+        "{blend} again, please. Our oat cortado guy has opinions about it. Good ones.",
+        "Can we get more {blend}? It's on the chalkboard now. In chalk. That's commitment."
+      ],
+      "discontinued": [
+        "We've been pouring {blend} since day {since}. What happened? The chalkboard looks so sad.",
+        "The regulars keep asking for {blend}. We've started pretending not to hear."
       ]
     },
     "briefs": [
@@ -229,6 +263,14 @@ ROASTERY_DATA.buyers = [
       "expired": [
         "We ran out and had to drink the decaf. Morale is low.",
         "The kitchen sign now says 'coffee: pending'."
+      ],
+      "repeat": [
+        "The office voted. {blend} again. It was the only thing they've ever agreed on.",
+        "Please send {blend}. The kitchen rota depends on it."
+      ],
+      "discontinued": [
+        "We've had {blend} since day {since}. Without it, someone microwaved fish. Things are bad.",
+        "No {blend}. A Slack channel has been created about it. It has forty members."
       ]
     },
     "briefs": [
@@ -248,6 +290,13 @@ ROASTERY_DATA.buyers = [
         "text": "Bright and fruity for the cold brew tap.",
         "want": { "fruity": 3 },
         "max": { "bitterness": 3 },
+        "minScore": 66
+      },
+      {
+        "text": "An office blend. Something everyone can agree on.",
+        "blend": true,
+        "want": { "sweet": 3 },
+        "max": { "acidity": 5, "bitterness": 5 },
         "minScore": 66
       }
     ]
@@ -283,6 +332,14 @@ ROASTERY_DATA.buyers = [
       "expired": [
         "The pre-orders have been refunded. Our reviewers are restless.",
         "We had a launch date. It has passed. Much like our patience."
+      ],
+      "repeat": [
+        "We'd like {blend} again, exactly as it was. Exactly. We have notes.",
+        "{blend}, please. We've been describing it to customers with our hands."
+      ],
+      "discontinued": [
+        "We've stocked {blend} since day {since}. Its absence has been noted in our tasting journal. In red.",
+        "What happened to {blend}? We had a whole display. With a little card."
       ]
     },
     "briefs": [
@@ -326,7 +383,7 @@ ROASTERY_DATA.buyers = [
       ],
       "happy": [
         "The members liked it. Two people wrote poems. Short ones.",
-        "Lovely box this month. Thank you."
+        "Lovely box this month. Members want a {roastery} tote bag now."
       ],
       "meh": [
         "A few cancellations, nothing dramatic. Let's do better.",
@@ -339,6 +396,14 @@ ROASTERY_DATA.buyers = [
       "expired": [
         "The box went out with a biscuit instead. They noticed.",
         "We missed the post. Members got a sad apology card."
+      ],
+      "repeat": [
+        "Subscribers keep asking for {blend}. Same recipe, please. They will check.",
+        "{blend} is our most-requested box. Send more and change nothing."
+      ],
+      "discontinued": [
+        "We've featured {blend} since day {since}. Now the comments are all caps.",
+        "{blend} has been discontinued, apparently. Our subscribers have formed a support group."
       ]
     },
     "briefs": [
@@ -359,6 +424,12 @@ ROASTERY_DATA.buyers = [
         "want": { "caramel": 3, "chocolate": 2 },
         "min": { "sweetness": 5 },
         "minScore": 70
+      },
+      {
+        "text": "A house blend for the box. Fruit and chocolate in the same cup.",
+        "blend": true,
+        "want": { "fruity": 2.5, "roasty": 3 },
+        "minScore": 72
       }
     ]
   }
