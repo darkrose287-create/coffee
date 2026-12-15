@@ -10,7 +10,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
    The browser loads that file before this one. Node tools read it straight off disk.
    Every bean is checked; a broken one is skipped and the problem is reported, never silently guessed at. */
 const BEAN_SPEC={
- id:'text',name:'text',proc:'text',blurb:'text',price:[0,1000],starter:'yesno',diff:[1,3],density:[0,1],fcTemp:[185,205],
+ id:'text',name:'text',proc:'text',blurb:'text',price:[0,1000],starter:'yesno',robusta:'yesno?',diff:[1,3],density:[0,1],fcTemp:[185,205],
  sugar:[0,1],acid:[0,1],ester:[0,1],floral:[0,1],amino:[0,1],lipid:[0,1],ferm:[0,1],citrusW:[0,1],
  fruit:{berry:[0,1],stone:[0,1],tropical:[0,1]},mail:{nutty:[0,1],choc:[0,1],spice:[0,1]}};
 function checkBeans(list){
@@ -21,6 +21,7 @@ function checkBeans(list){
   const bad=[];
   if(!b||typeof b!=='object'||Array.isArray(b)){problems.push(who+': is not a { ... } block.');return;}
   const field=(spec,val,label)=>{
+   if(typeof spec==='string'&&spec.slice(-1)==='?'){if(val===undefined)return;spec=spec.slice(0,-1);} // optional field
    if(spec==='text'){if(typeof val!=='string'||!val.trim())bad.push(label+' should be some words in "quotes"');return;}
    if(spec==='yesno'){if(typeof val!=='boolean')bad.push(label+' should be true or false (no quotes)');return;}
    if(Array.isArray(spec)){if(typeof val!=='number'||!isFinite(val))bad.push(label+' should be a number'+(typeof val==='string'?' (no quotes round numbers)':''));
@@ -134,7 +135,7 @@ function coast(s){
 const TAGS={
  floral:'floral',citrus:'citrus',berry:'berry',stone:'stone fruit',tropical:'tropical',winey:'winey',
  honey:'honey',caramel:'caramel',chocolate:'chocolate',nutty:'nutty',spice:'spice',smoke:'smoky',bitter:'bitter'};
-const FLAWS={grassy:'grassy',cereal:'cereal',sour:'sour',baked:'baked',scorched:'scorched',ashy:'ashy',gassy:'gassy',stale:'stale'};
+const FLAWS={grassy:'grassy',cereal:'cereal',sour:'sour',baked:'baked',scorched:'scorched',ashy:'ashy',rubbery:'rubbery',gassy:'gassy',stale:'stale'};
 
 /* ===== RESTING: degassing and staleness =====
    A fresh roast is full of CO2. The gas masks flavour and makes the cup sharp, fizzy and hollow ("gassy").
@@ -180,6 +181,8 @@ function profile(s,age){
  const flat=1-0.55*bakeN;
  const acidR=s.acid*flat;
  const dull=1-0.45*bakeN;
+ // robusta: twice the caffeine and harsh chlorogenic acids. Big body and crema, blunt bitterness, a rubbery edge that roasting darker only partly hides
+ const rob=b.robusta?1:0;
  const tags={
   floral:s.floral*14*flat,
   citrus:acidR*10*b.citrusW,
@@ -193,7 +196,7 @@ function profile(s,age){
   nutty:s.M*15*b.mail.nutty*dull,
   spice:s.M*15*b.mail.spice*dull,
   smoke:s.S*10,
-  bitter:s.B*9};
+  bitter:s.B*9+2.5*rob};
  // aromatics only exist once heat has built them: raw beans taste of almost nothing nice
  const ripe=0.08+0.92*smooth(130,197,s.maxBT);
  for(const k in tags)if(k!=='smoke'&&k!=='bitter')tags[k]*=ripe;
@@ -210,35 +213,79 @@ function profile(s,age){
   baked:bakeN*9,
   scorched:scN*9,
   ashy:clamp((s.S-0.3)*12),
+  rubbery:rob*4.6*(1-0.5*R),
   gassy:gEx*7,
   stale:xEx*8.5};
  for(const k in flaws)flaws[k]=clamp(flaws[k],0,10);
  const bars={
   acidity:clamp(acidR*10*(1-0.5*xEx)+flaws.sour*0.3+flaws.gassy*0.3,0,10),
-  sweetness:clamp((s.sugar*0.7+s.C*0.9+s.M*0.3)*10*(1-0.3*xEx),0,10),
-  body:clamp(b.lipid*10*(0.5+0.9*R),0,10),
-  bitterness:clamp(s.B*10+s.S*5,0,10)};
+  sweetness:clamp((s.sugar*0.7+s.C*0.9+s.M*0.3)*10*(1-0.3*xEx)*(1-0.25*rob),0,10),
+  body:clamp(b.lipid*10*(0.5+0.9*R)+4*rob,0,10),
+  bitterness:clamp(s.B*10+s.S*5+3.5*rob,0,10)};
+ const crimesX=[];
+ if(s.fcAt===null)crimesX.push({k:'nocrack',sev:2,msg:'First crack never came. These are warm green beans.'});
+ if(s.maxBT<115)crimesX.push({k:'cold',sev:2,msg:'You did not roast these. You warmed them up a bit.'});
+ if(s.maxBT>=246)crimesX.push({k:'fuel',sev:2,msg:'This is fuel, not coffee.'});
+ else if(s.maxBT>=238)crimesX.push({k:'char',sev:1,msg:'Charcoal. The beans did not consent.'});
+ const dtr=s.t>0?dev/s.t:0;
+ const sc=scoreCup(tags,flaws,bars,{acid:b.acid,dtrOK:(dtr>=0.13&&dtr<=0.24)?1:0,diff:b.diff,extra:crimesX});
+ const crimes=sc.crimes,crimePenalty=sc.crimePenalty,score=sc.score;
+ const ret={floral:b.floral?s.floral/b.floral:0,ester:b.ester?s.ester/b.ester:0,acid:b.acid?s.acid/b.acid:0,ferm:b.ferm?s.ferm/b.ferm:0,sugar:b.sugar?s.sugar/b.sugar:0};
+ return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.dropBT!=null?s.dropBT:s.BT,coastHot:s.coastHot||0};
+}
+
+/* The cup score and the coffee crimes, worked out from what the cup tastes of. Shared by single roasts and blends.
+   ctx: acid = how bright the beans are by nature (for "balanced"), dtrOK = 0 to 1 share with a sensible
+   development ratio, diff = how fussy the beans are (higher ceiling), extra = crimes that aren't flaws (never cracked etc). */
+function scoreCup(tags,flaws,bars,ctx){
  const strong=Object.entries(tags).filter(([k,v])=>v>=3&&k!=='bitter'&&k!=='smoke').length;
  let fl=0,worst=0;for(const k in flaws){fl+=flaws[k];worst=Math.max(worst,flaws[k]);}
  const fam=[(tags.floral+tags.citrus+tags.berry+tags.stone+tags.tropical)>=3.5,(tags.honey+tags.caramel)>=4,(tags.chocolate+tags.nutty+tags.spice)>=4,bars.body>=4.5].filter(Boolean).length;
- const balanced=bars.acidity>=Math.min(3.5,b.acid*6)&&bars.sweetness>=4.5&&bars.bitterness<=3.5;
+ const balanced=bars.acidity>=Math.min(3.5,ctx.acid*6)&&bars.sweetness>=4.5&&bars.bitterness<=3.5;
  const clean=worst<1.5;
- const dtr=s.t>0?dev/s.t:0;
- let score=60+1.6*Math.min(5,strong)+(balanced?4:0)+(clean?4:0)+((dtr>=0.13&&dtr<=0.24)?3:0)+(fam>=4?4:fam===3?3:fam===2?1.5:0)+(b.diff-1)*1.5*(clean?1:0);
+ let score=60+1.6*Math.min(5,strong)+(balanced?4:0)+(clean?4:0)+3*ctx.dtrOK+(fam>=4?4:fam===3?3:fam===2?1.5:0)+(ctx.diff-1)*1.5*(clean?1:0);
  score-=1.5*Math.min(fl,30)*0.8+Math.max(0,tags.smoke-2)*1.4+Math.max(0,tags.bitter-4)*1.2;
  // --- coffee crimes: flaws past 50% / 75% of their bar, plus extreme roast levels ---
- const CR={grassy:['Technically still a plant.','You have roasted a lawn.'],cereal:['Breakfast, but make it a crime.','Uncooked porridge in a bag.'],sour:['Lemon pith wearing a coffee label.','Battery acid, lightly seasoned.'],baked:['A biscuit that gave up halfway.','Cardboard with ambitions.'],scorched:['Singed round the edges.','Burnt rubber with a price tag.'],ashy:['A cold fireplace in a hot cup.','You are selling ash.'],gassy:['Fizzy. Coffee should not fizz.','A shaken can of cola pretending to be coffee.'],stale:['It has been sitting in the cupboard, thinking.','Cardboard, lightly brewed.']};
+ const CR={grassy:['Technically still a plant.','You have roasted a lawn.'],cereal:['Breakfast, but make it a crime.','Uncooked porridge in a bag.'],sour:['Lemon pith wearing a coffee label.','Battery acid, lightly seasoned.'],baked:['A biscuit that gave up halfway.','Cardboard with ambitions.'],scorched:['Singed round the edges.','Burnt rubber with a price tag.'],ashy:['A cold fireplace in a hot cup.','You are selling ash.'],gassy:['Fizzy. Coffee should not fizz.','A shaken can of cola pretending to be coffee.'],stale:['It has been sitting in the cupboard, thinking.','Cardboard, lightly brewed.'],rubbery:['Hot tyre, lightly brewed.','A bicycle inner tube, steeped.']};
  const crimes=[];
  for(const k in flaws){const v=flaws[k];if(v>=7.5)crimes.push({k:k,sev:2,msg:CR[k][1]});else if(v>=5)crimes.push({k:k,sev:1,msg:CR[k][0]});}
- if(s.fcAt===null)crimes.push({k:'nocrack',sev:2,msg:'First crack never came. These are warm green beans.'});
- if(s.maxBT<115)crimes.push({k:'cold',sev:2,msg:'You did not roast these. You warmed them up a bit.'});
- if(s.maxBT>=246)crimes.push({k:'fuel',sev:2,msg:'This is fuel, not coffee.'});
- else if(s.maxBT>=238)crimes.push({k:'char',sev:1,msg:'Charcoal. The beans did not consent.'});
+ ctx.extra.forEach(c=>crimes.push(Object.assign({},c)));
  let crimePenalty=0;crimes.forEach(c=>{c.pts=c.sev===2?9:4;crimePenalty+=c.pts;});
  score-=crimePenalty;
  score=clamp(Math.round(score),5,96);
- const ret={floral:b.floral?s.floral/b.floral:0,ester:b.ester?s.ester/b.ester:0,acid:b.acid?s.acid/b.acid:0,ferm:b.ferm?s.ferm/b.ferm:0,sugar:b.sugar?s.sugar/b.sugar:0};
- return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.dropBT!=null?s.dropBT:s.BT,coastHot:s.coastHot||0};
+ return{score,crimes,crimePenalty};
+}
+
+/* ===== BLENDS: 2 or 3 roasted batches mixed by share =====
+   Nothing new is invented: each part is tasted at its own age with profile(), then the flavours, flaws and bars are mixed
+   by share, and the mix is scored with the same rules as a single roast (scoreCup). So a blend can beat its parts
+   (a bright coffee plus a chocolatey one can reach balance and more flavour families than either alone), and a small
+   flaw can hide in a big blend. Big crimes don't hide: a never-cracked or charcoal part at BLEND.hide share or more
+   brings its crime with it; below that it is "smuggled in" as a misdemeanour.
+   parts: [{s: roast state (with bean), w: share (any scale, normalised here), age: days on the shelf or null for at its best}] */
+const BLEND={maxParts:3,minShare:0.1,hide:0.2};
+function blendProfile(parts){
+ const tot=parts.reduce((a,x)=>a+x.w,0)||1;
+ const P=parts.map(x=>({w:x.w/tot,s:x.s,bean:x.s.bean,age:x.age==null?null:x.age,p:profile(x.s,x.age)}));
+ const mix=key=>{const o={};for(const k in P[0].p[key])o[k]=P.reduce((a,x)=>a+x.w*x.p[key][k],0);return o;};
+ const tags=mix('tags'),flaws=mix('flaws'),bars=mix('bars'),ret=mix('ret');
+ const avg=f=>P.reduce((a,x)=>a+x.w*f(x),0);
+ const extra=[],STRUCT={nocrack:1,cold:1,fuel:1,char:1};
+ P.forEach(x=>x.p.crimes.filter(c=>STRUCT[c.k]).forEach(c=>{
+  const name=x.bean.name+' ('+Math.round(x.w*100)+'%)';
+  const cr=x.w>=BLEND.hide?{k:c.k,sev:c.sev,msg:c.msg+' That\'s the '+name+'.'}:{k:c.k,sev:1,msg:'Smuggled in: '+c.msg.charAt(0).toLowerCase()+c.msg.slice(1)+' Only the '+name+', but we noticed.'};
+  const old=extra.find(e=>e.k===cr.k);if(!old)extra.push(cr);else if(cr.sev>old.sev)extra[extra.indexOf(old)]=cr;}));
+ const sc=scoreCup(tags,flaws,bars,{acid:avg(x=>x.bean.acid),dtrOK:avg(x=>(x.p.DTR>=0.13&&x.p.DTR<=0.24)?1:0),diff:avg(x=>x.bean.diff),extra:extra});
+ const aged=P.every(x=>x.p.rest)?{gasEx:avg(x=>x.p.rest.gasEx),staleEx:avg(x=>x.p.rest.staleEx),gas:avg(x=>x.p.rest.gas),ox:avg(x=>x.p.rest.ox)}:null;
+ const maxBT=avg(x=>x.p.maxBT);
+ return{blend:true,parts:P.map(x=>({bean:x.bean,w:x.w,age:x.age,p:x.p})),age:null,rest:aged,window:null,maxBT,ret,crimes:sc.crimes,crimePenalty:sc.crimePenalty,
+  tags,flaws,bars,score:sc.score,R:clamp((maxBT-190)/50),level:'Blend',DTR:avg(x=>x.p.DTR),dev:avg(x=>x.p.dev),total:avg(x=>x.p.total),dropBT:avg(x=>x.p.dropBT),coastHot:0};
+}
+// When is a blend at its best? Only while every part is: from the last part to finish degassing to the first part to go stale.
+// parts: [{s, roastDay}] -> {from, to} as day numbers (from > to means the parts are never at their best together).
+function blendWindow(parts){
+ let from=-Infinity,to=Infinity;parts.forEach(x=>{const W=restWindow(x.s);from=Math.max(from,x.roastDay+W.from);to=Math.min(to,x.roastDay+W.to);});
+ return{from,to};
 }
 
 /* ===== BUYERS come from data/buyers.js =====
@@ -356,4 +403,4 @@ function kitFor(ownedIds){
 }
 const FULL_KIT=kitFor(UPGRADES.map(u=>u.id));
 
-if(typeof module!=='undefined')module.exports={BEANS,UPGRADES,UPGRADE_CHECK,checkUpgrades,kitFor,STARTER_KIT,CLASSIC_KIT,FULL_KIT,coast,chem,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
+if(typeof module!=='undefined')module.exports={BLEND,blendProfile,blendWindow,scoreCup,BEANS,UPGRADES,UPGRADE_CHECK,checkUpgrades,kitFor,STARTER_KIT,CLASSIC_KIT,FULL_KIT,coast,chem,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};

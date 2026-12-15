@@ -34,7 +34,7 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1>Roastery <small>roast toy v0.6</small></h1>
+  <h1>Roastery <small>roast toy v0.7</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
     <button type="button" role="tab" id="tabShop" aria-selected="false" aria-controls="view-shop">Merchant</button>
@@ -253,6 +253,22 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 .batch .cupit{background:var(--terra);color:var(--cream);flex:1}
 .batch .binit{background:var(--paper2);color:var(--ink2)}
 .batch .binit[data-arm="1"]{background:var(--bad);color:var(--cream)}
+.batch .bl{display:inline-block;font-size:9.5px;font-weight:900;letter-spacing:.12em;color:var(--cream);background:var(--teal);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px}
+.pick button.on{border-color:var(--teal);background:#e6f1ec}
+.pick button[disabled]{opacity:.45;cursor:not-allowed}
+.shares{display:grid;gap:8px;margin:12px 0}
+.shares label{display:grid;grid-template-columns:1fr minmax(90px,150px) 42px;gap:10px;align-items:center;font-size:13.5px;font-weight:700}
+.shares input{accent-color:var(--teal);width:100%}
+.shares em{font-style:normal;font-family:Fraunces,serif;font-weight:700;text-align:right}
+.preview{background:var(--cream);border-radius:10px;padding:10px 12px;margin:10px 0}
+.preview .pscore{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.preview .pscore b{font-family:Fraunces,serif;font-size:30px}
+.preview .cmp{font-size:13px;color:var(--ink2);margin:4px 0}
+.bname{font:inherit;font-family:Fraunces,serif;font-size:16px;width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:2px solid var(--paper2);background:var(--cream);color:var(--ink);margin:4px 0 12px}
+.bparts{display:grid;gap:6px;margin:8px 0 12px}
+.bparts div{display:grid;grid-template-columns:14px 1fr;gap:10px;align-items:center;background:var(--paper2);border-radius:8px;padding:6px 10px;font-size:13px}
+.bparts .sw{width:14px;height:14px;border-radius:50%}
+.bparts small{display:block;color:var(--ink2);font-size:12px}
 </style>
 <section class="orders" id="orders" aria-label="Order book">
   <div class="shelfhead"><h2>Order book</h2><span class="till" id="till">£0 in the till</span><span class="sub">Send a bag from the shelf. They taste it the day it arrives, so freshness counts.</span></div>
@@ -261,7 +277,7 @@ details.how ul{padding-left:18px;margin:8px 0 0}
   <div class="ticketrow" id="tickets"></div>
 </section>
 <section class="log" aria-label="Shelf">
-  <div class="shelfhead"><h2>Shelf</h2><span class="day" id="dayLbl">Day 1</span><span class="sub">Fresh roasts need to rest and degas before they taste right, and they don't keep forever.</span><button class="daybtn" id="endDay" type="button">End the day →</button></div>
+  <div class="shelfhead"><h2>Shelf</h2><span class="day" id="dayLbl">Day 1</span><span class="sub">Fresh roasts need to rest and degas before they taste right, and they don't keep forever.</span><button class="daybtn" id="blendBtn" type="button">Blend bench</button><button class="daybtn" id="endDay" type="button">End the day →</button></div>
   <div class="logrow" id="log"></div>
 </section>
 </div>
@@ -445,7 +461,7 @@ const ROS=[
  {k:'dialed',t:'Dialed In',r:'Three roasts of the same bean in a row, every one scoring 78 or more.',c:'#dba73f',c2:'#a8741c'},
  {k:'clean',t:'Clean Cup',r:'A roast scoring 80 or more.',c:'#c4572b',c2:'#8d3a18'},
  {k:'fav',t:'Customer Favourite',r:'Delight the same buyer three times.',c:'#8a5bb0',c2:'#5e3a82'},
- {k:'rob',t:'Robusta Defender',r:'A beloved blend with robusta in it.',soon:'Arrives with the robusta lever.',c:'#6b4426',c2:'#44281a'},
+ {k:'rob',t:'Robusta Defender',r:'Delight a buyer with a blend that has robusta in it.',c:'#6b4426',c2:'#44281a'},
  {k:'snob',t:'Single Origin Snob',r:'Roast every bean the Merchant sells at least once.',c:'#4f8a3c',c2:'#33601f'},
  {k:'fail',t:'Spectacular Failure',r:'Score 10 or less with four or more flaws stamped on the card. Commit to the bit.',c:'#a63a2a',c2:'#701f14'},
  {k:'goblin',t:'Systems Goblin',r:'On one roast card, read every "where did this come from" note.',c:'#2f7fb5',c2:'#1d557c'}
@@ -694,7 +710,7 @@ function startRoast(){
  lockBoard(true);
 }
 function lockBoard(on){['tabBoard','tabShop'].forEach(id=>{const t=$(id);t.disabled=on;t.title=on?'Finish the roast first. The beans are watching.':'';});
- $('endDay').disabled=on;$('endDay').title=on?'Nobody goes home mid-batch.':'';drawShelf();drawOrders();}
+ $('endDay').disabled=on;$('endDay').title=on?'Nobody goes home mid-batch.':'';$('blendBtn').disabled=on;$('blendBtn').title=on?'One thing at a time. The drum is watching.':'';drawShelf();drawOrders();}
 window.roastBusy=()=>mode==='roasting';
 function dropRoast(reason){
  if(mode!=='roasting')return;
@@ -778,8 +794,8 @@ function frame(ts){
 
 /* ---------- result card ---------- */
 const PHR={floral:['floral','jasmine tea on a sunny windowsill'],citrus:['citrus','lemon zest and a squeeze of bergamot'],berry:['berry','crushed blueberries on warm toast'],stone:['stone fruit','apricot skin, still a little sun-warm'],tropical:['tropical','passionfruit and a faintly questionable cocktail'],winey:['winey','mulled wine, three days after the party'],honey:['honey','heather honey off a warm spoon'],caramel:['caramel','the dark edge of a toffee'],chocolate:['chocolate','cocoa nib and one square of dark chocolate'],nutty:['nutty','toasted hazelnut in its papery skin'],spice:['spice','cinnamon bark and a thought of clove'],smoke:['smoky','a bonfire two fields over'],bitter:['bitter','a brisk, pointed bitterness']};
-const FPH={grassy:['grassy','raw pea pods and a mown lawn'],cereal:['cereal','uncooked porridge'],sour:['sour','lemon pith, puckering'],baked:['flat','a biscuit that gave up halfway'],scorched:['scorched','singed rubber at the edges'],ashy:['ashy','a cold fireplace'],gassy:['gassy','a fizzy, hollow sharpness'],stale:['stale','old paper and the back of a cupboard']};
-const CP={grassy:['cut grass','raw pea pods and a mown lawn'],cereal:['raw cereal','uncooked porridge'],sour:['sourness','lemon pith, puckering'],baked:['flatness','a biscuit that gave up halfway'],scorched:['burnt rubber','singed rubber at the edges'],ashy:['ash','a cold fireplace'],nocrack:['raw green bean','a warm garden shed'],cold:['barely warmed beans','beans that have been near a radiator'],char:['charcoal','the bottom of a barbecue'],fuel:['fuel','a cremation, but for beans'],gassy:['gas','sharp fizz and very little else'],stale:['cardboard','the inside of the bag']};
+const FPH={grassy:['grassy','raw pea pods and a mown lawn'],cereal:['cereal','uncooked porridge'],sour:['sour','lemon pith, puckering'],baked:['flat','a biscuit that gave up halfway'],scorched:['scorched','singed rubber at the edges'],ashy:['ashy','a cold fireplace'],gassy:['gassy','a fizzy, hollow sharpness'],stale:['stale','old paper and the back of a cupboard'],rubbery:['rubbery','hot tyres on a garage forecourt']};
+const CP={grassy:['cut grass','raw pea pods and a mown lawn'],cereal:['raw cereal','uncooked porridge'],sour:['sourness','lemon pith, puckering'],baked:['flatness','a biscuit that gave up halfway'],scorched:['burnt rubber','singed rubber at the edges'],ashy:['ash','a cold fireplace'],nocrack:['raw green bean','a warm garden shed'],cold:['barely warmed beans','beans that have been near a radiator'],char:['charcoal','the bottom of a barbecue'],fuel:['fuel','a cremation, but for beans'],gassy:['gas','sharp fizz and very little else'],stale:['cardboard','the inside of the bag'],rubbery:['rubber','a tyre shop on a hot day']};
 function jn(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
 function noteText(p,w){
  const i=w>.5?1:0;
@@ -810,6 +826,7 @@ function hints(p,st){
  const h=[];
  if(p.flaws.gassy>=2)h.push('Cupped too soon. The beans are still breathing out CO2, which hides flavour and makes the cup sharp and hollow. This one is best from day '+p.window.from+' of rest.');
  if(p.flaws.stale>=2)h.push('Past its best. After the gas left, oxygen got in: florals and fruit go first, then sweetness, then it tastes of the bag. It peaked between day '+p.window.from+' and day '+p.window.to+' of rest.');
+ if(p.flaws.rubbery>=2)h.push('Robusta on its own is a dare. It earns its keep as 10 to 30% of a blend: body and kick, without too much tyre. Try the Blend bench.');
  if(p.flaws.baked>=3)h.push('Your rate of rise stalled for too long, so the beans baked and flattened. Keep some heat on after the Maillard stage.');
  if(p.flaws.scorched>=3)h.push('The drum air was too hot while the beans were still wet, so the outsides scorched. Start gentler.');
  if(p.flaws.grassy>=3)h.push(st.fcAt===null?'First crack never arrived, so the beans never finished developing, hence green and grassy.':'Dropped only '+Math.round(p.dev)+'s after first crack. The beans never finished developing, hence green and grassy.');
@@ -847,7 +864,7 @@ function whyTag(k,p){
  else if(p.rest&&p.rest.staleEx>0&&k!=='smoke'&&k!=='bitter')t+=' Some of it has gone stale on the shelf.';
  return t;
 }
-const WHYF={grassy:'Dropped before development finished, or before first crack ever arrived.',cereal:'Short development after first crack. The beans still taste a little raw.',sour:'The acids are still sharp because development was short.',baked:'The rate of rise sagged while the beans browned, so aromatics boiled off without developing. Flat, biscuity.',scorched:'The drum was too hot while the beans were still wet. The outsides cooked ahead of the insides.',ashy:'Roasted well past second crack. The sugars are charcoal.',gassy:'Cupped too soon. The beans are still breathing out CO2, which hides the flavour and leaves the cup sharp and hollow.',stale:'Too long on the shelf. Once the gas left, oxygen got in and ate the fragile aromatics first, then the sweetness.'};
+const WHYF={grassy:'Dropped before development finished, or before first crack ever arrived.',cereal:'Short development after first crack. The beans still taste a little raw.',sour:'The acids are still sharp because development was short.',baked:'The rate of rise sagged while the beans browned, so aromatics boiled off without developing. Flat, biscuity.',scorched:'The drum was too hot while the beans were still wet. The outsides cooked ahead of the insides.',ashy:'Roasted well past second crack. The sugars are charcoal.',gassy:'Cupped too soon. The beans are still breathing out CO2, which hides the flavour and leaves the cup sharp and hollow.',stale:'Too long on the shelf. Once the gas left, oxygen got in and ate the fragile aromatics first, then the sweetness.',rubbery:'Robusta\'s calling card: a rubbery, woody edge. Roasting darker hides a little of it. Blending hides much more.'};
 function whyBar(k,p){
  if(k==='Acidity')return 'How much of the bean\'s acid is left: '+ret(p.ret.acid)+' it.'+(p.flaws.sour>=2?' Some of it is raw sharpness from short development.':'');
  if(k==='Sweetness')return 'Sugars not yet spent, plus the caramel and browning that formed.';
@@ -932,10 +949,25 @@ function saveLog(p,b){
 const SHELF_KEY='roastery-shelf-v1',SHELF_MAX=12;
 function loadShelf(){let d=null;try{d=JSON.parse(localStorage.getItem(SHELF_KEY)||'null')}catch(e){}
  if(!d||typeof d!=='object')d={};if(!(d.day>=1))d.day=1;if(!Array.isArray(d.batches))d.batches=[];
- d.batches=d.batches.filter(x=>x&&x.s);return d;} // batches of a bean missing from the bean file are kept, just not shown
+ d.batches=d.batches.filter(x=>x&&(x.s||(x.blend&&Array.isArray(x.parts)&&x.parts.length>1&&x.parts.every(q=>q&&q.s))));return d;} // batches of a bean missing from the bean file are kept, just not shown
 let SHELF=loadShelf();
 const saveShelf=()=>{try{localStorage.setItem(SHELF_KEY,JSON.stringify(SHELF))}catch(e){}};
 function hydrate(x){return Object.assign({},x.s,{bean:BEANS.find(b=>b.id===x.beanId)});}
+/* A bag on the shelf is either one roast, or a blend: {blend:true, name, roastDay (day blended), parts:[{beanId, roastDay, s, w (share 0 to 1), col, level}]}.
+   Every part keeps its own roast day, so each one keeps degassing and staling at its own pace inside the blend. */
+function beanOf(id){return BEANS.find(b=>b.id===id);}
+function bagOK(x){return x.blend?x.parts.every(q=>beanOf(q.beanId)):!!beanOf(x.beanId);}
+function bagName(x){return x.blend?x.name:beanOf(x.beanId).name;}
+function bagBase(x){return x.blend?Math.min.apply(null,x.parts.map(q=>q.roastDay)):x.roastDay;}
+function blendParts(x,day){return x.parts.map(q=>({s:hydrate(q),w:q.w,age:day==null?null:day-q.roastDay}));}
+function bagTaste(x,day){ // day left out = at its best
+ if(!x.blend)return profile(hydrate(x),day==null?null:day-x.roastDay);
+ return blendProfile(blendParts(x,day));}
+function bagWindow(x){ // as day numbers
+ if(!x.blend){const W=restWindow(hydrate(x));return{from:x.roastDay+W.from,to:x.roastDay+W.to};}
+ return blendWindow(x.parts.map(q=>({s:hydrate(q),roastDay:q.roastDay})));}
+function blendRecipe(x){return x.parts.map(q=>Math.round(q.w*100)+'% '+beanOf(q.beanId).name).join(' · ');}
+function hasRobusta(x){return !!x.blend&&x.parts.some(q=>{const b=beanOf(q.beanId);return b&&b.robusta;});}
 function shelve(p,b,st){
  const snap=Object.assign({},st);delete snap.bean;snap.events=[];snap.bagStale=KIT.stale;
  const top=Object.entries(p.tags).filter(([k,v])=>v>=3).sort((a,c)=>c[1]-a[1]).slice(0,2).map(([k])=>PHR[k][0]);
@@ -949,15 +981,18 @@ function drawShelf(){
  const host=$('log');
  if(!SHELF.batches.length){host.innerHTML='<div class="empty">Nothing on the shelf yet. Every batch you drop rests here.</div>';return;}
  const busy=mode==='roasting'?' disabled title="Hands on the roaster. The shelf can wait."':'';
- const lost=SHELF.batches.filter(x=>!BEANS.some(b=>b.id===x.beanId)).length;
- host.innerHTML=SHELF.batches.filter(x=>BEANS.some(b=>b.id===x.beanId)).map((x,i)=>{
-  const st=hydrate(x),age=SHELF.day-x.roastDay,r=rest(st,age),S=restState(r),W=restWindow(st);
-  const span=Math.max(W.to+10,age+2,20),pc=d=>clamp(d/span)*100;
-  return '<div class="slip batch" style="--r:'+((i%3)-1)*1.2+'deg"><span class="sw" style="background:'+x.col+'"></span><b>'+st.bean.name+'</b>'+
-   '<small>'+x.level+' · roasted day '+x.roastDay+' · '+x.score+' at its best</small>'+
-   '<small>'+(x.top.length?x.top.join(', '):'quiet cup')+'</small>'+
-   '<div class="fresh" title="Purple: still degassing. Green: at its best (day '+(x.roastDay+W.from)+' to '+(x.roastDay+W.to)+'). Orange: going stale."><span class="gas" style="width:'+pc(W.from)+'%"></span><i style="left:'+pc(W.from)+'%;width:'+(pc(W.to+1)-pc(W.from))+'%"></i><u style="left:'+pc(age+.5)+'%"></u></div>'+
-   '<span class="st '+S.k+'">'+S.label+'</span> <small style="display:inline">'+age+' day'+(age===1?'':'s')+' of rest</small>'+
+ const show=SHELF.batches.filter(bagOK),lost=SHELF.batches.length-show.length;
+ host.innerHTML=show.map((x,i)=>{
+  const base=bagBase(x),age=SHELF.day-base,p=bagTaste(x,SHELF.day),S=restState(p.rest),W=bagWindow(x);
+  const f=W.from-base,to=W.to-base,apart=W.from>W.to;
+  const span=Math.max(to+10,f+10,age+2,20),pc=d=>clamp(d/span)*100;
+  const head=x.blend
+   ?'<span class="bl">BLEND</span><b>'+esc2(x.name)+'</b><small>'+esc2(blendRecipe(x))+'</small><small>blended day '+x.roastDay+' · '+x.score+' at its best</small>'
+   :'<span class="sw" style="background:'+x.col+'"></span><b>'+esc2(bagName(x))+'</b><small>'+x.level+' · roasted day '+x.roastDay+' · '+x.score+' at its best</small><small>'+(x.top.length?x.top.join(', '):'quiet cup')+'</small>';
+  const tip=apart?'Purple: still degassing. These parts are never at their best on the same day: one is still gassy or another is already stale.':'Purple: still degassing. Green: at its best (day '+W.from+' to '+W.to+'). Orange: going stale.';
+  return '<div class="slip batch" style="--r:'+((i%3)-1)*1.2+'deg">'+head+
+   '<div class="fresh" title="'+tip+'"><span class="gas" style="width:'+pc(f)+'%"></span>'+(apart?'':'<i style="left:'+pc(f)+'%;width:'+(pc(to+1)-pc(f))+'%"></i>')+'<u style="left:'+pc(age+.5)+'%"></u></div>'+
+   '<span class="st '+S.k+'">'+S.label+'</span> <small style="display:inline">'+(x.blend?'oldest part '+age:age)+' day'+(age===1?'':'s')+' of rest</small>'+
    '<div class="row"><button type="button" class="cupit" data-cup="'+x.id+'"'+busy+'>Cup it</button><button type="button" class="binit" data-bin="'+x.id+'" aria-label="Bin this batch"'+busy+'>Bin</button></div></div>';
  }).join('')+(lost?'<div class="empty">'+lost+' bag'+(lost===1?' is':'s are')+' hidden because '+(lost===1?'its bean is':'their beans are')+' missing from the bean file. Fix the file and '+(lost===1?'it comes':'they come')+' back.</div>':'');
 }
@@ -965,12 +1000,110 @@ $('log').addEventListener('click',e=>{
  const c=e.target.closest('[data-cup]'),bn=e.target.closest('[data-bin]');
  if(mode==='roasting'&&(c||bn)){shelfMsg('Hands on the roaster. The shelf can wait.');return;}
  if(c){const x=SHELF.batches.find(y=>y.id===c.dataset.cup);if(!x)return;
-  if(!BEANS.some(b=>b.id===x.beanId))return;
+  if(!bagOK(x))return;
+  if(x.blend){showBlendCard(x);return;}
   const st=hydrate(x),age=SHELF.day-x.roastDay;
   showResult(profile(st,age),st.bean,null,[],st,{age:age,batch:x});}
  if(bn){if(bn.dataset.arm!=='1'){bn.dataset.arm='1';bn.textContent='Sure?';setTimeout(()=>{if(bn.isConnected){bn.dataset.arm='0';bn.textContent='Bin';}},2500);return;}
   SHELF.batches=SHELF.batches.filter(y=>y.id!==bn.dataset.bin);saveShelf();drawShelf();}
 });
+/* ---------- the blend bench: mix 2 or 3 shelf bags into a blend ----------
+   The bags you pick are used up and come back as the same number of blend bags. You set the shares; the engine tastes the mix. */
+const BLEND_NAMES=['Morning Mist','The Usual','Rooftop Roast','Dawn Patrol','Night Shift','Storm Glass','Second Breakfast','The Compromise','Big Spoon','Corvid Roast','Bean There','Low Tide','House Blend No. 1'];
+let bench=null;
+function openBench(){
+ if(mode==='roasting')return;
+ const used=SHELF.batches.filter(x=>x.blend).map(x=>x.name);
+ bench={sel:[],w:{},name:BLEND_NAMES.find(n=>used.indexOf(n)<0)||'House Blend No. '+(used.length+1)};
+ drawBench();$('veil').classList.add('on');
+}
+function benchBags(){return SHELF.batches.filter(x=>bagOK(x)&&!x.blend);}
+function drawBench(){
+ const bags=benchBags(),B=bench;
+ B.sel=B.sel.filter(id=>bags.some(x=>x.id===id));
+ const full=B.sel.length>=BLEND.maxParts;
+ const list=bags.length>=2?'<div class="pick">'+bags.map(x=>{const on=B.sel.indexOf(x.id)>=0,S=restState(bagTaste(x,SHELF.day).rest);
+   return '<button type="button" data-pick="'+x.id+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'"'+(full&&!on?' disabled':'')+'><span class="sw" style="background:'+x.col+'"></span><span><b>'+esc2(bagName(x))+'</b><small>'+x.level+' · roasted day '+x.roastDay+' · '+(x.top.length?x.top.join(', '):'quiet cup')+'</small></span><span class="st '+S.k+'">'+S.label+'</span></button>';}).join('')+'</div>'
+  :'<p class="sub" style="margin:12px 0">You need at least two roasted bags on the shelf to blend. (Blends of blends are a slippery slope. We\'ve banned them.)</p>';
+ const ready=B.sel.length>=2;
+ $('res').innerHTML='<h2 id="resTitle">The blend bench</h2>'+
+  '<div class="sub">Pick 2 or 3 bags, then set the shares. Each part keeps resting at its own pace, so a blend is only at its best while all of its parts are. The bags you pick are used up and come back as the same number of blend bags.</div>'+
+  list+
+  (ready?'<div class="shares">'+B.sel.map(id=>{const x=bags.find(y=>y.id===id);if(!(B.w[id]>0))B.w[id]=5;
+    return '<label><span>'+esc2(bagName(x))+'</span><input type="range" min="1" max="10" step="1" value="'+B.w[id]+'" data-share="'+id+'" aria-label="Share of '+esc2(bagName(x))+'"><em data-pct="'+id+'"></em></label>';}).join('')+'</div>'+
+   '<div class="preview" id="benchPrev"></div>'+
+   '<label class="sub" for="bname" style="display:block;margin:0">Call it</label><input class="bname" id="bname" maxlength="40" value="'+esc2(B.name)+'">'
+  :(bags.length>=2?'<p class="sub">Pick '+(B.sel.length?'one more':'two or three')+'.</p>':''))+
+  '<div class="resbtns">'+(ready?'<button class="btn go" id="benchGo" type="button">Blend them</button>':'')+'<button class="btn alt" id="benchX" type="button">Not now</button></div>';
+ $('res').querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{const id=el.dataset.pick,i=B.sel.indexOf(id);if(i>=0)B.sel.splice(i,1);else if(B.sel.length<BLEND.maxParts)B.sel.push(id);drawBench();});
+ $('res').querySelectorAll('[data-share]').forEach(el=>el.oninput=()=>{B.w[el.dataset.share]=+el.value;benchPreview();});
+ if($('bname'))$('bname').oninput=e=>{B.name=e.target.value;};
+ $('benchX').onclick=()=>{$('veil').classList.remove('on');bench=null;};
+ if(ready){$('benchGo').onclick=makeBlend;benchPreview();}
+}
+function benchMix(){const bags=benchBags(),tot=bench.sel.reduce((a,id)=>a+bench.w[id],0);
+ return bench.sel.map(id=>{const x=bags.find(y=>y.id===id);return{x:x,w:bench.w[id]/tot};});}
+function benchPreview(){
+ const mix=benchMix();
+ mix.forEach(m=>{const el=$('res').querySelector('[data-pct="'+m.x.id+'"]');if(el)el.textContent=Math.round(m.w*100)+'%';});
+ const tmp={blend:true,parts:mix.map(m=>({beanId:m.x.beanId,roastDay:m.x.roastDay,s:m.x.s,w:m.w}))};
+ const p=bagTaste(tmp,SHELF.day),best=bagTaste(tmp,null),S=restState(p.rest),W=bagWindow(tmp);
+ const solo=mix.map(m=>({n:bagName(m.x),sc:bagTaste(m.x,SHELF.day).score}));
+ const top=Math.max.apply(null,solo.map(q=>q.sc));
+ const tags=Object.entries(p.tags).filter(([k,v])=>v>=1.5).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ $('benchPrev').innerHTML='<div class="pscore"><b>'+p.score+'</b><span>if you cupped it today ('+S.label.toLowerCase()+') · '+best.score+' at its best</span></div>'+
+  '<div class="cmp">On their own today: '+solo.map(q=>esc2(q.n)+' '+q.sc).join(', ')+'. '+(p.score>top?'The blend beats them all. Smugness permitted.':p.score>=top-1?'About level with the best part.':'The best part on its own is better. Blending isn\'t free.')+'</div>'+
+  (tags.length?tags.map(([k,v])=>'<div class="tag"><span>'+PHR[k][0]+'</span><i><u style="width:'+(v*10)+'%"></u></i></div>').join(''):'<div class="cmp">Nothing much comes through.</div>')+
+  '<div class="cup">'+[['Acidity',p.bars.acidity],['Sweetness',p.bars.sweetness],['Body',p.bars.body],['Bitterness',p.bars.bitterness]].map(r=>'<div>'+r[0]+'<i><u style="width:'+(r[1]*10)+'%"></u></i></div>').join('')+'</div>'+
+  (p.crimes.length?'<div class="crimes">'+p.crimes.map(c=>'<div class="crime'+(c.sev===2?' f':'')+'"><span><b>'+(c.sev===2?'Felony':'Misdemeanour')+'</b>'+esc2(c.msg)+'</span><em>−'+c.pts+'</em></div>').join('')+'</div>':'')+
+  '<div class="cmp">'+(W.from>W.to?'These parts are never at their best on the same day: one is always still gassy or another already stale.':'At its best from day '+W.from+' to day '+W.to+'. Today is day '+SHELF.day+'.')+'</div>';
+}
+function makeBlend(){
+ const mix=benchMix();if(mix.length<2)return;
+ const name=(bench.name||'').trim().slice(0,40)||'House Blend';
+ const parts=mix.map(m=>({beanId:m.x.beanId,roastDay:m.x.roastDay,s:m.x.s,w:m.w,col:m.x.col,level:m.x.level}));
+ const best=bagTaste({blend:true,parts:parts},null);
+ const top=Object.entries(best.tags).filter(([k,v])=>v>=3).sort((a,c)=>c[1]-a[1]).slice(0,2).map(([k])=>PHR[k][0]);
+ const col=mix.slice().sort((a,c)=>c.w-a.w)[0].x.col;
+ SHELF.batches=SHELF.batches.filter(x=>bench.sel.indexOf(x.id)<0);
+ const stamp=Date.now().toString(36);
+ for(let i=0;i<mix.length;i++)SHELF.batches.unshift({id:'b'+stamp+i+Math.floor(Math.random()*1e4),blend:true,name:name,roastDay:SHELF.day,parts:parts,col:col,level:'Blend',score:best.score,top:top});
+ saveShelf();bench=null;$('veil').classList.remove('on');drawShelf();
+ shelfMsg(mix.length+' bags of '+name+' on the shelf. Mind the label.');
+}
+$('blendBtn').onclick=openBench;
+// Cupping a blend: what each part brings, and what the mix tastes of today
+function showBlendCard(x){
+ const p=bagTaste(x,SHELF.day),S=restState(p.rest),W=bagWindow(x),WHY=[];
+ const why=txt=>' why" tabindex="0" data-w="'+(WHY.push(txt)-1)+'"';
+ const nm=i=>p.parts[i].bean.name;
+ const tagWhy=k=>{const c=p.parts.map((q,i)=>({i:i,v:q.w*q.p.tags[k],own:q.p.tags[k],w:q.w})).sort((a,b)=>b.v-a.v);
+  let s='Mostly from the '+nm(c[0].i)+' ('+Math.round(c[0].w*100)+'%), which has '+c[0].own.toFixed(1)+' of it on its own today.';
+  if(c[1]&&c[1].own>=1)s+=' The '+nm(c[1].i)+' adds a little.';else s+=' The rest of the blend waters it down.';
+  if(p.rest&&p.rest.gasEx>0&&k!=='smoke'&&k!=='bitter')s+=' Some is still hidden by CO2.';
+  else if(p.rest&&p.rest.staleEx>0&&k!=='smoke'&&k!=='bitter')s+=' Some has gone stale on the shelf.';return s;};
+ const barWhy=k=>'The parts, mixed by share.'+(k==='body'&&p.parts.some(q=>q.bean.robusta)?' The robusta is doing the heavy lifting here.':'')+(k==='bitterness'&&p.parts.some(q=>q.bean.robusta)?' Robusta brings a blunt bitterness of its own.':'');
+ const tags=Object.entries(p.tags).filter(([k,v])=>v>=1.5).sort((a,b)=>b[1]-a[1]).slice(0,7);
+ const fl=Object.entries(p.flaws).filter(([k,v])=>v>=2);
+ $('res').innerHTML=
+  '<div class="top2"><div class="swatch" style="background:'+x.col+'"></div><div><h2 id="resTitle">'+esc2(x.name)+'</h2><div class="sub">Blend · made on day '+x.roastDay+' · cupped on day '+SHELF.day+' · '+S.label.toLowerCase()+'</div></div><div class="score'+why('A blend is scored by the same rules as a single roast, on what the mix actually tastes of. Mixing can bring balance and more flavour families than any part alone, or water down what made a part special.')+'><div><b>'+p.score+'</b><small>cup score</small></div></div></div>'+
+  '<div class="bparts">'+p.parts.map((q,i)=>{const sp=x.parts[i];return '<div><span class="sw" style="background:'+sp.col+'"></span><span><b>'+Math.round(q.w*100)+'% '+esc2(q.bean.name)+'</b><small>'+(sp.level||'')+' · roasted day '+sp.roastDay+' · '+restState(q.p.rest).label.toLowerCase()+' · '+q.p.score+' on its own today</small></span></div>';}).join('')+'</div>'+
+  (tags.length?tags.map(([k,v])=>'<div class="tag'+why(tagWhy(k))+'><span>'+PHR[k][0]+'</span><i><u style="width:'+(v*10)+'%"></u></i></div>').join(''):'<div class="sub">Nothing much came through.</div>')+
+  (p.crimes.length?'<div class="crimes"><h3>Coffee crimes</h3>'+p.crimes.map(c=>'<div class="crime'+(c.sev===2?' f':'')+why(crimeWhy(c))+'><span><b>'+(c.sev===2?'Felony':'Misdemeanour')+'</b>'+esc2(c.msg)+'</span><em>−'+c.pts+'</em></div>').join('')+'</div>':'')+
+  (fl.length?'<div class="flaws">'+fl.map(([k])=>'<span class="stamp'+why(WHYF[k]+' In a blend, each part\'s flaws are diluted by its share.')+'>'+FPH[k][0]+'</span>').join('')+'</div>':'')+
+  '<div class="cup">'+[['Acidity','acidity'],['Sweetness','sweetness'],['Body','body'],['Bitterness','bitterness']].map(r=>'<div'+(' class="'+why(barWhy(r[1])).slice(1))+'>'+r[0]+'<i><u style="width:'+(p.bars[r[1]]*10)+'%"></u></i></div>').join('')+'</div>'+
+  '<div class="insp" id="insp"><b>Hover or tap</b> a flavour, stamp, bar or the score to see where it came from.</div><div class="note" id="note" aria-live="polite"></div>'+
+  '<div class="wank"><span>sensible</span><input type="range" id="wank" min="0" max="100" value="20" aria-label="Tasting note style, sensible to wanky"><span>wanky</span></div>'+
+  '<div class="rest">'+(W.from>W.to?'These parts are never at their best on the same day: one is always still gassy or another already stale.':'At its best from day '+W.from+' to day '+W.to+'. Today is day '+SHELF.day+'.')+'</div>'+
+  '<div class="resbtns"><button class="btn go" id="shelfBack" type="button">Back to the shelf</button></div>';
+ $('veil').classList.add('on');
+ const show=e=>{const el=e.target.closest&&e.target.closest('[data-w]');if(!el)return;const prev=$('res').querySelector('.why.on');if(prev)prev.classList.remove('on');el.classList.add('on');$('insp').textContent=WHY[+el.dataset.w];};
+ ['mouseover','focusin','click'].forEach(ev=>{if(resShow)$('res').removeEventListener(ev,resShow);$('res').addEventListener(ev,show);});
+ resShow=show;
+ const upd=()=>{$('note').textContent=noteText(p,$('wank').value/100);};
+ $('wank').oninput=upd;upd();
+ $('shelfBack').onclick=()=>$('veil').classList.remove('on');
+}
 /* ---------- order book: buyers place briefs, you send bags from the shelf ---------- */
 const TRADE_KEY='roastery-trade-v1',ORDERS_MAX=4;
 function loadTrade(){let d=null;try{d=JSON.parse(localStorage.getItem(TRADE_KEY)||'null')}catch(e){}
@@ -1015,7 +1148,7 @@ function tradeNewDay(){
  if(live()<ORDERS_MAX&&Math.random()<0.55&&spawnOrder()){TRADE.news.push({who:buyerOf(TRADE.orders[TRADE.orders.length-1]).name,text:'sent a new order.'});}
  saveTrade();
 }
-const esc2=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function esc2(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
 const repDots=n=>{const v=Math.max(0,Math.min(10,n));return '●'.repeat(Math.round(v/2))+'○'.repeat(5-Math.round(v/2));};
 function drawOrders(){
  const sec=$('orders');sec.hidden=!BUYERS.length;if(!BUYERS.length)return;
@@ -1043,9 +1176,9 @@ $('tickets').addEventListener('click',e=>{
 });
 function pickBag(o){
  const b=buyerOf(o),br=briefOf(o);
- const bags=SHELF.batches.filter(x=>BEANS.some(y=>y.id===x.beanId));
- const list=bags.length?'<div class="pick">'+bags.map(x=>{const st=hydrate(x),age=SHELF.day-x.roastDay,S=restState(rest(st,age));
-   return '<button type="button" data-bag="'+x.id+'"><span class="sw" style="background:'+x.col+'"></span><span><b>'+esc2(st.bean.name)+'</b><small>'+x.level+' · '+(x.top.length?x.top.join(', '):'quiet cup')+' · '+x.score+' at its best</small></span><span class="st '+S.k+'">'+S.label+'</span></button>';}).join('')+'</div>'
+ const bags=SHELF.batches.filter(bagOK);
+ const list=bags.length?'<div class="pick">'+bags.map(x=>{const S=restState(bagTaste(x,SHELF.day).rest);
+   return '<button type="button" data-bag="'+x.id+'"><span class="sw" style="background:'+x.col+'"></span><span><b>'+(x.blend?'Blend: ':'')+esc2(bagName(x))+'</b><small>'+(x.blend?esc2(blendRecipe(x)):x.level+' · '+(x.top.length?x.top.join(', '):'quiet cup'))+' · '+x.score+' at its best</small></span><span class="st '+S.k+'">'+S.label+'</span></button>';}).join('')+'</div>'
   :'<p class="sub" style="margin:12px 0">The shelf is empty. Roast something first.</p>';
  $('res').innerHTML='<h2 id="resTitle">Send a bag to '+esc2(b.name)+'</h2><div class="sub">'+esc2(b.kind)+'</div><div class="quote">"'+esc2(br.text)+'"</div>'+
   '<div class="sub">Which bag? They taste it today, so how long it has rested matters. Tip: cup a bag on the shelf first if you\'re not sure.</div>'+list+
@@ -1056,8 +1189,8 @@ function pickBag(o){
 }
 function deliver(o,x){
  if(!x)return;
- const b=buyerOf(o),br=briefOf(o),st=hydrate(x),age=SHELF.day-x.roastDay;
- const p=profile(st,age),j=judge(b,br,p);
+ const b=buyerOf(o),br=briefOf(o),age=SHELF.day-bagBase(x);
+ const p=bagTaste(x,SHELF.day),j=judge(b,br,p);
  // the bag is gone, the order is done, money and reputation move
  SHELF.batches=SHELF.batches.filter(y=>y.id!==x.id);saveShelf();
  TRADE.orders=TRADE.orders.filter(y=>y.id!==o.id);
@@ -1068,9 +1201,10 @@ function deliver(o,x){
  saveTrade();
  const won=[];
  if((TRADE.delights[b.id]||0)>=3&&Rosettes.win('fav',b.name+' delighted three times'))won.push('fav');
+ if(j.verdict==='delighted'&&hasRobusta(x)&&Rosettes.win('rob',x.name+', for '+b.name))won.push('rob');
  const cls={delighted:'y',happy:'y',meh:'h',refused:'n'};
  $('res').innerHTML='<h2 id="resTitle">'+esc2(b.name)+'</h2><div class="sub">'+esc2(b.kind)+' · "'+esc2(br.text)+'"</div>'+
-  '<div class="sub">You sent: '+esc2(st.bean.name)+', '+x.level.toLowerCase()+', after '+age+' day'+(age===1?'':'s')+' of rest ('+restState(p.rest).label.toLowerCase()+').</div>'+
+  '<div class="sub">You sent: '+(x.blend?'your blend '+esc2(x.name)+' ('+esc2(blendRecipe(x))+'), '+restState(p.rest).label.toLowerCase()+'.':esc2(bagName(x))+', '+x.level.toLowerCase()+', after '+age+' day'+(age===1?'':'s')+' of rest ('+restState(p.rest).label.toLowerCase()+').')+'</div>'+
   '<div class="verdict '+j.verdict+'">'+j.verdict+'</div>'+
   '<div class="quote">"'+esc2(pickLine(b,j.verdict))+'"</div>'+
   '<ul class="checks">'+j.checks.map(c=>'<li class="'+(c.ok===true?'y':c.ok==='half'?'h':'n')+'">'+esc2(c.text)+'</li>').join('')+'</ul>'+
@@ -1089,6 +1223,7 @@ function beanTraits(b){
  if(b.ferm>=0.3)t.push('boozy ferment');if(b.sugar>=0.8)t.push('lots of sugar');
  const mm=Object.entries(b.mail).sort((a,c)=>c[1]-a[1])[0];if(b.amino>=0.6)t.push({nutty:'nuttiness',choc:'chocolate',spice:'spice'}[mm[0]]);
  if(b.lipid>=0.6)t.push('heavy body');if(b.acid<=0.35)t.push('low acid');
+ if(b.robusta)t.unshift('robusta: crema and kick');
  return t.slice(0,4);
 }
 function armBuy(btn,label,go){

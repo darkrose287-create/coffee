@@ -24,6 +24,8 @@
              stall sooner, and can score higher.
    density   0 to 1. Low = heats fast and scorches easily. High = slow and sturdy.
    fcTemp    bean temperature (C) where first crack pops, about 190 to 200.
+   robusta   optional. true = it's robusta, not arabica: huge body and crema,
+             blunt bitterness, a rubbery edge. Leave it out for arabica.
 
    Hidden stock (0 to 1). Heat spends these; the flavour is what's left:
    sugar     sweetness, and the fuel for caramel
@@ -229,5 +231,27 @@ ROASTERY_DATA.beans = [
     "citrusW": 0.70,
     "fruit": { "berry": 0.25, "stone": 0.55, "tropical": 0.20 },
     "mail":  { "nutty": 0.15, "choc": 0.25, "spice": 0.60 }
+  },
+  {
+    "id": "rob",
+    "name": "Uganda Robusta",
+    "proc": "Natural, robusta",
+    "blurb": "The other species. Twice the caffeine, a tyre-shop edge, crema for days. Alone it's a dare. In a blend it's a spine.",
+    "price": 15,
+    "starter": false,
+    "robusta": true,
+    "diff": 1,
+    "density": 0.95,
+    "fcTemp": 200,
+    "sugar": 0.35,
+    "acid": 0.20,
+    "ester": 0.05,
+    "floral": 0.00,
+    "amino": 0.75,
+    "lipid": 0.35,
+    "ferm": 0.05,
+    "citrusW": 0.10,
+    "fruit": { "berry": 0.20, "stone": 0.60, "tropical": 0.20 },
+    "mail":  { "nutty": 0.40, "choc": 0.35, "spice": 0.25 }
   }
 ];

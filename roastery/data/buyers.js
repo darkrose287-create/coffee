@@ -133,7 +133,12 @@ ROASTERY_DATA.buyers = [
         "max": { "acidity": 5, "bitterness": 5 },
         "minScore": 50
       },
-      { "text": "Cheap and cheerful for the vending machine.", "minScore": 42 }
+      { "text": "Cheap and cheerful for the vending machine.", "minScore": 42 },
+      {
+        "text": "The night-shift special. Proper crema, proper kick.",
+        "min": { "body": 6, "bitterness": 3 },
+        "minScore": 52
+      }
     ]
   },
   {
