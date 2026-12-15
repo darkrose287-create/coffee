@@ -34,7 +34,7 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1>Roastery <small>roast toy v0.3</small></h1>
+  <h1>Roastery <small>roast toy v0.4</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
     <button type="button" role="tab" id="tabBoard" aria-selected="false" aria-controls="view-board">Board<span class="dot" aria-hidden="true"></span></button>
@@ -188,6 +188,39 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 .slip b{font-family:Fraunces,serif}
 .slip .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .empty{color:#a99277;font-size:13px}
+.orders{max-width:1280px;margin:0 auto;padding:0 20px 18px}
+.orders[hidden]{display:none}
+.till{font-family:Fraunces,serif;font-size:15px;color:var(--mustard)}
+.news{font-size:12.5px;color:#d9c3a3;margin:-4px 0 10px;line-height:1.45}
+.news p{margin:2px 0}
+.news q{font-style:italic;color:#f4e8d2}
+.ticketrow{display:flex;gap:12px;flex-wrap:wrap}
+.ticket{background:#fffdf5;color:var(--ink);border-radius:4px;padding:10px 12px 11px;width:250px;box-shadow:0 3px 0 rgba(0,0,0,.25);position:relative;background-image:repeating-linear-gradient(transparent 0 21px,#e8dcc4 21px 22px);transform:rotate(var(--r,0deg))}
+.ticket::before{content:"";position:absolute;left:0;right:0;top:-6px;height:6px;background:radial-gradient(circle at 5px 6px,transparent 4px,#fffdf5 4.5px) 0 0/10px 6px}
+.ticket .who{font-family:Fraunces,serif;font-size:15.5px;font-weight:700}
+.ticket .kind{font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.5px}
+.ticket .brief{font-family:Fraunces,serif;font-size:14.5px;line-height:1.35;margin:6px 0}
+.ticket .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink2);gap:6px}
+.ticket .due{font-weight:800}
+.ticket .due.soon{color:var(--bad)}
+.ticket .rep{letter-spacing:1px;color:var(--terra)}
+.ticket button{font:inherit;font-size:12.5px;font-weight:800;border:0;border-radius:8px;padding:6px 10px;cursor:pointer;background:var(--teal);color:var(--cream);width:100%;margin-top:8px}
+.ticket button[disabled]{opacity:.45;cursor:not-allowed}
+.pick{display:grid;gap:8px;margin:12px 0}
+.pick button{font:inherit;text-align:left;display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;background:var(--cream);border:2px solid transparent;border-radius:10px;padding:8px 10px;cursor:pointer;color:var(--ink)}
+.pick button:hover,.pick button:focus-visible{border-color:var(--terra)}
+.pick .sw{width:14px;height:14px;border-radius:50%}
+.pick b{font-family:Fraunces,serif}
+.pick small{display:block;color:var(--ink2);font-size:12px}
+.verdict{font-family:Fraunces,serif;font-weight:700;font-size:20px;letter-spacing:2px;text-transform:uppercase;border:3px solid currentColor;border-radius:8px;padding:2px 12px;transform:rotate(-4deg);display:inline-block;margin:6px 0 10px}
+.verdict.delighted{color:var(--teal)}.verdict.happy{color:#4f8a3c}.verdict.meh{color:#a8741c}.verdict.refused{color:var(--bad)}
+.quote{font-family:Fraunces,serif;font-size:16px;line-height:1.4;background:var(--cream);border-left:4px solid var(--mustard);padding:10px 12px;border-radius:6px;margin:4px 0 10px}
+.checks{list-style:none;padding:0;margin:8px 0;font-size:13.5px;line-height:1.4}
+.checks li{padding:3px 0 3px 24px;position:relative}
+.checks li::before{position:absolute;left:2px;font-weight:800}
+.checks li.y::before{content:"✓";color:var(--teal)}.checks li.h::before{content:"~";color:#a8741c}.checks li.n::before{content:"✗";color:var(--bad)}
+.paid{display:flex;gap:16px;font-weight:800;font-size:14px;margin:10px 0 12px}
+.paid span{background:var(--paper2);border-radius:8px;padding:5px 10px}
 .shelfhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 12px}
 .shelfhead h2{margin:0}
 .shelfhead .day{font-family:Fraunces,serif;font-size:15px;color:var(--mustard)}
@@ -209,6 +242,11 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 .batch .binit{background:var(--paper2);color:var(--ink2)}
 .batch .binit[data-arm="1"]{background:var(--bad);color:var(--cream)}
 </style>
+<section class="orders" id="orders" aria-label="Order book">
+  <div class="shelfhead"><h2>Order book</h2><span class="till" id="till">£0 in the till</span><span class="sub">Send a bag from the shelf. They taste it the day it arrives, so freshness counts.</span></div>
+  <div class="news" id="news"></div>
+  <div class="ticketrow" id="tickets"></div>
+</section>
 <section class="log" aria-label="Shelf">
   <div class="shelfhead"><h2>Shelf</h2><span class="day" id="dayLbl">Day 1</span><span class="sub">Fresh roasts need to rest and degas before they taste right, and they don't keep forever.</span><button class="daybtn" id="endDay" type="button">End the day →</button></div>
   <div class="logrow" id="log"></div>
@@ -346,6 +384,7 @@ window.DATA_ERRORS=[];
 window.addEventListener('error',function(e){if(e.filename&&/\/data\//.test(e.filename))DATA_ERRORS.push({file:e.filename.split('/').pop(),line:e.lineno,msg:e.message});},true);
 </script>
 <script src="data/beans.js"></script>
+<script src="data/buyers.js"></script>
 <script src="engine.js"></script>
 <script>
 /* ===== Rosettes: shared by the roaster (which awards them) and the board (which hangs them) ===== */
@@ -353,7 +392,7 @@ const ROS=[
  {k:'first',t:'First Crack',r:'Roast a batch all the way to first crack.',c:'#3f7f70',c2:'#2a5a4e'},
  {k:'dialed',t:'Dialed In',r:'Three roasts of the same bean in a row, every one scoring 78 or more.',c:'#dba73f',c2:'#a8741c'},
  {k:'clean',t:'Clean Cup',r:'A roast scoring 80 or more.',c:'#c4572b',c2:'#8d3a18'},
- {k:'fav',t:'Customer Favourite',r:'A blend that stays popular for weeks.',soon:'Arrives with buyers and blends.',c:'#8a5bb0',c2:'#5e3a82'},
+ {k:'fav',t:'Customer Favourite',r:'Delight the same buyer three times.',c:'#8a5bb0',c2:'#5e3a82'},
  {k:'rob',t:'Robusta Defender',r:'A beloved blend with robusta in it.',soon:'Arrives with the robusta lever.',c:'#6b4426',c2:'#44281a'},
  {k:'snob',t:'Single Origin Snob',r:'Roast every bean in the sample bags at least once.',c:'#4f8a3c',c2:'#33601f'},
  {k:'fail',t:'Spectacular Failure',r:'Score 10 or less with four or more flaws stamped on the card. Commit to the bit.',c:'#a63a2a',c2:'#701f14'},
@@ -393,13 +432,14 @@ const $=id=>document.getElementById(id);
 /* ---------- bean file problems: say what and where, keep going with the good beans ---------- */
 (function(){
  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
- const hard=[],soft=BEAN_CHECK.warnings.slice();
- (window.DATA_ERRORS||[]).forEach(e=>hard.push(e.file+(e.line?', around line '+e.line:'')+': the browser couldn\'t read it at all ('+e.msg+'). Usually a missing comma, quote or bracket just before that line.'));
- if(!hard.length||typeof ROASTERY_DATA!=='undefined')BEAN_CHECK.problems.forEach(x=>hard.push(x));
- if(!hard.length&&!soft.length)return;
  const host=document.getElementById('dataNote');
- if(hard.length)host.insertAdjacentHTML('beforeend','<div class="datanote"><b>The bean file has a problem</b><ul>'+hard.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>The file is <code>roastery/data/beans.js</code>. Fix it, save, refresh. '+(BEANS.length?'Everything else still works.':'There are no usable beans, so the roaster is closed until then.')+'</div>');
- if(soft.length)host.insertAdjacentHTML('beforeend','<div class="datanote soft"><b>Notes on the bean file</b> (the game still runs)<ul>'+soft.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button type="button" onclick="this.parentNode.remove()">Got it</button></div>');
+ [['bean','beans',BEAN_CHECK,BEANS.length?'Everything else still works.':'There are no usable beans, so the roaster is closed until then.'],
+  ['buyer','buyers',BUYER_CHECK,BUYERS.length?'Everything else still works.':'There are no usable buyers, so the order book is closed until then. You can still roast.']].forEach(([what,file,chk,after])=>{
+  const hard=chk.problems.slice(),soft=chk.warnings.slice();
+  if(!hard.length&&!soft.length)return;
+  if(hard.length)host.insertAdjacentHTML('beforeend','<div class="datanote"><b>The '+what+' file has a problem</b><ul>'+hard.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>The file is <code>roastery/data/'+file+'.js</code>. Fix it, save, refresh. '+after+'</div>');
+  if(soft.length)host.insertAdjacentHTML('beforeend','<div class="datanote soft"><b>Notes on the '+what+' file</b> (the game still runs)<ul>'+soft.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button type="button" onclick="this.parentNode.remove()">Got it</button></div>');
+ });
 })();
 if(!BEANS.length){document.querySelector('#view-roast main.game').style.display='none';document.querySelector('#view-roast section.log').style.display='none';window.roastBusy=()=>false;return;}
 let mode='idle', sel=BEANS[0], s=null, speed=6, muted=false, hist=[], lastRec=0, lastProfile=null, lastBeanForCard=null;
@@ -561,7 +601,7 @@ function startRoast(){
  lockBoard(true);
 }
 function lockBoard(on){const t=$('tabBoard');t.disabled=on;t.title=on?'Finish the roast first. The beans are watching.':'';
- $('endDay').disabled=on;$('endDay').title=on?'Nobody goes home mid-batch.':'';drawShelf();}
+ $('endDay').disabled=on;$('endDay').title=on?'Nobody goes home mid-batch.':'';drawShelf();drawOrders();}
 window.roastBusy=()=>mode==='roasting';
 function dropRoast(reason){
  if(mode!=='roasting')return;
@@ -828,15 +868,103 @@ $('log').addEventListener('click',e=>{
  if(bn){if(bn.dataset.arm!=='1'){bn.dataset.arm='1';bn.textContent='Sure?';setTimeout(()=>{if(bn.isConnected){bn.dataset.arm='0';bn.textContent='Bin';}},2500);return;}
   SHELF.batches=SHELF.batches.filter(y=>y.id!==bn.dataset.bin);saveShelf();drawShelf();}
 });
+/* ---------- order book: buyers place briefs, you send bags from the shelf ---------- */
+const TRADE_KEY='roastery-trade-v1',ORDERS_MAX=4;
+function loadTrade(){let d=null;try{d=JSON.parse(localStorage.getItem(TRADE_KEY)||'null')}catch(e){}
+ if(!d||typeof d!=='object')d={};if(typeof d.wallet!=='number')d.wallet=0;
+ ['rep','delights'].forEach(k=>{if(!d[k]||typeof d[k]!=='object')d[k]={};});
+ if(!Array.isArray(d.orders))d.orders=[];if(!Array.isArray(d.news))d.news=[];return d;}
+let TRADE=loadTrade();
+const saveTrade=()=>{try{localStorage.setItem(TRADE_KEY,JSON.stringify(TRADE))}catch(e){}};
+const buyerOf=o=>BUYERS.find(b=>b.id===o.buyerId);
+const briefOf=o=>{const b=buyerOf(o);return b&&b.briefs[o.brief];};
+const repOf=id=>typeof TRADE.rep[id]==='number'?TRADE.rep[id]:2;
+const pickLine=(b,m)=>b.lines[m][Math.floor(Math.random()*b.lines[m].length)];
+function spawnOrder(){
+ const open=TRADE.orders.map(o=>o.buyerId+'/'+o.brief);
+ const opts=[];BUYERS.forEach(b=>b.briefs.forEach((br,i)=>{if(open.indexOf(b.id+'/'+i)<0)opts.push({b:b,i:i,w:Math.max(0.3,1+repOf(b.id)/4)/b.briefs.length});}));
+ if(!opts.length)return false;
+ let r=Math.random()*opts.reduce((a,o)=>a+o.w,0),o=opts[0];for(const x of opts){r-=x.w;if(r<=0){o=x;break;}}
+ TRADE.orders.push({id:'o'+Date.now().toString(36)+Math.floor(Math.random()*1e4),buyerId:o.b.id,brief:o.i,placed:SHELF.day,due:SHELF.day+o.b.patience});
+ return true;
+}
+function tradeBoot(){if(!BUYERS.length)return;if(!TRADE.started){TRADE.started=true;spawnOrder();spawnOrder();saveTrade();}}
+function tradeNewDay(){
+ if(!BUYERS.length)return;
+ TRADE.news=[];
+ TRADE.orders=TRADE.orders.filter(o=>{const b=buyerOf(o);if(!b)return true; // buyer missing from the file: keep, hidden
+  if(SHELF.day>o.due){TRADE.rep[b.id]=repOf(b.id)-1;TRADE.news.push({who:b.name,text:'gave up waiting.',q:pickLine(b,'expired')});return false;}return true;});
+ const live=()=>TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o)).length;
+ while(live()<2&&spawnOrder()){} // stops if every brief is already open (tiny buyer files)
+ if(live()<ORDERS_MAX&&Math.random()<0.55&&spawnOrder()){TRADE.news.push({who:buyerOf(TRADE.orders[TRADE.orders.length-1]).name,text:'sent a new order.'});}
+ saveTrade();
+}
+const esc2=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const repDots=n=>{const v=Math.max(0,Math.min(10,n));return '●'.repeat(Math.round(v/2))+'○'.repeat(5-Math.round(v/2));};
+function drawOrders(){
+ const sec=$('orders');sec.hidden=!BUYERS.length;if(!BUYERS.length)return;
+ $('till').textContent='£'+TRADE.wallet+' in the till';
+ $('news').innerHTML=TRADE.news.map(n=>'<p><b>'+esc2(n.who)+'</b> '+esc2(n.text)+(n.q?' <q>'+esc2(n.q)+'</q>':'')+'</p>').join('');
+ const live=TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o));
+ const busy=mode==='roasting'?' disabled title="Hands on the roaster. Orders can wait."':'';
+ $('tickets').innerHTML=live.length?live.map((o,i)=>{const b=buyerOf(o),br=briefOf(o),left=o.due-SHELF.day;
+  return '<div class="ticket" style="--r:'+((i%3)-1)*0.8+'deg"><div class="who">'+esc2(b.name)+'</div><div class="kind">'+esc2(b.kind)+'</div>'+
+   '<div class="brief">"'+esc2(br.text)+'"</div>'+
+   '<div class="meta"><span class="due'+(left<=1?' soon':'')+'">'+(left<=0?'Due today':left===1?'Due tomorrow':'Due in '+left+' days')+'</span><span>pays ~£'+b.pays+'</span><span class="rep" title="How much they like you">'+repDots(repOf(b.id))+'</span></div>'+
+   '<button type="button" data-send="'+o.id+'"'+busy+'>Send a bag</button></div>';}).join('')
+  :'<div class="empty">No open orders. End the day and someone will want something.</div>';
+}
+$('tickets').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-send]');if(!btn||mode==='roasting')return;
+ const o=TRADE.orders.find(x=>x.id===btn.dataset.send);if(!o)return;pickBag(o);
+});
+function pickBag(o){
+ const b=buyerOf(o),br=briefOf(o);
+ const bags=SHELF.batches.filter(x=>BEANS.some(y=>y.id===x.beanId));
+ const list=bags.length?'<div class="pick">'+bags.map(x=>{const st=hydrate(x),age=SHELF.day-x.roastDay,S=restState(rest(st,age));
+   return '<button type="button" data-bag="'+x.id+'"><span class="sw" style="background:'+x.col+'"></span><span><b>'+esc2(st.bean.name)+'</b><small>'+x.level+' · '+(x.top.length?x.top.join(', '):'quiet cup')+' · '+x.score+' at its best</small></span><span class="st '+S.k+'">'+S.label+'</span></button>';}).join('')+'</div>'
+  :'<p class="sub" style="margin:12px 0">The shelf is empty. Roast something first.</p>';
+ $('res').innerHTML='<h2 id="resTitle">Send a bag to '+esc2(b.name)+'</h2><div class="sub">'+esc2(b.kind)+'</div><div class="quote">"'+esc2(br.text)+'"</div>'+
+  '<div class="sub">Which bag? They taste it today, so how long it has rested matters. Tip: cup a bag on the shelf first if you\'re not sure.</div>'+list+
+  '<div class="resbtns"><button class="btn alt" id="pickCancel" type="button">Not yet</button></div>';
+ $('veil').classList.add('on');
+ $('pickCancel').onclick=()=>$('veil').classList.remove('on');
+ $('res').querySelectorAll('[data-bag]').forEach(el=>el.onclick=()=>deliver(o,SHELF.batches.find(x=>x.id===el.dataset.bag)));
+}
+function deliver(o,x){
+ if(!x)return;
+ const b=buyerOf(o),br=briefOf(o),st=hydrate(x),age=SHELF.day-x.roastDay;
+ const p=profile(st,age),j=judge(b,br,p);
+ // the bag is gone, the order is done, money and reputation move
+ SHELF.batches=SHELF.batches.filter(y=>y.id!==x.id);saveShelf();
+ TRADE.orders=TRADE.orders.filter(y=>y.id!==o.id);
+ TRADE.wallet+=j.pay;TRADE.rep[b.id]=Math.max(-2,Math.min(10,repOf(b.id)+j.rep));
+ if(j.verdict==='delighted')TRADE.delights[b.id]=(TRADE.delights[b.id]||0)+1;
+ saveTrade();
+ const won=[];
+ if((TRADE.delights[b.id]||0)>=3&&Rosettes.win('fav',b.name+' delighted three times'))won.push('fav');
+ const cls={delighted:'y',happy:'y',meh:'h',refused:'n'};
+ $('res').innerHTML='<h2 id="resTitle">'+esc2(b.name)+'</h2><div class="sub">'+esc2(b.kind)+' · "'+esc2(br.text)+'"</div>'+
+  '<div class="sub">You sent: '+esc2(st.bean.name)+', '+x.level.toLowerCase()+', after '+age+' day'+(age===1?'':'s')+' of rest ('+restState(p.rest).label.toLowerCase()+').</div>'+
+  '<div class="verdict '+j.verdict+'">'+j.verdict+'</div>'+
+  '<div class="quote">"'+esc2(pickLine(b,j.verdict))+'"</div>'+
+  '<ul class="checks">'+j.checks.map(c=>'<li class="'+(c.ok===true?'y':c.ok==='half'?'h':'n')+'">'+esc2(c.text)+'</li>').join('')+'</ul>'+
+  '<div class="paid"><span>'+(j.pay?'+£'+j.pay:'£0')+'</span><span>'+(j.rep>0?'They like you more':j.rep<0?'They like you less':'They feel the same about you')+'</span></div>'+
+  '<div id="wonHost"></div>'+
+  '<div class="resbtns"><button class="btn go" id="dealDone" type="button">'+(j.verdict==='refused'?'Ouch':j.verdict==='meh'?'Fair enough':'Lovely')+'</button></div>';
+ celebrate(won);
+ $('dealDone').onclick=()=>$('veil').classList.remove('on');
+ drawShelf();drawOrders();
+}
 const DAYQ=['The shelf smells like a promise.','Somewhere, a bag is quietly degassing.','The beans have been thinking about things.','Overnight, the CO2 made a run for it.','A new day. The roaster is warm already.','The bags exhale. You exhale.'];
 $('endDay').onclick=()=>{
  if(mode==='roasting'){shelfMsg('Finish the roast first. Nobody goes home mid-batch.');return;}
- SHELF.day++;saveShelf();drawShelf();showBanner('DAY '+SHELF.day);
+ SHELF.day++;saveShelf();tradeNewDay();drawShelf();drawOrders();showBanner('DAY '+SHELF.day);
  if(mode==='idle')$('phase').textContent=DAYQ[Math.floor(Math.random()*DAYQ.length)];
 };
 
 /* ---------- boot ---------- */
-buildChem();drawBags();renderChem(newRoast(sel));drawShelf();resize();heatEl.oninput();
+buildChem();drawBags();renderChem(newRoast(sel));drawShelf();tradeBoot();drawOrders();resize();heatEl.oninput();
 requestAnimationFrame(frame);
 })();
 </script>

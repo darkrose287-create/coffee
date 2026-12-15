@@ -49,9 +49,12 @@ function readDataFile(file,name){
   if(m){const pos=at+mark.length+(+m[1]);where=' (around line '+txt.slice(0,pos).split('\n').length+')';}
   throw new Error(require('path').basename(file)+' can\'t be read'+where+': '+e.message.replace(/ in JSON at position.*$/,'').replace(/^Unexpected token.*$/,'something unexpected there')+'. Usually a missing comma or quote at the end of the line before, or an extra comma after the last item.');}
 }
-const BEAN_CHECK=checkBeans(typeof module!=='undefined'&&typeof require==='function'
- ?readDataFile(require('path').join(__dirname,'data','beans.js'),'beans')
- :(typeof ROASTERY_DATA!=='undefined'?ROASTERY_DATA.beans:undefined));
+const IN_NODE=typeof module!=='undefined'&&typeof require==='function';
+function dataList(name){
+ if(IN_NODE)return readDataFile(require('path').join(__dirname,'data',name+'.js'),name);
+ return typeof ROASTERY_DATA!=='undefined'?ROASTERY_DATA[name]:undefined;
+}
+const BEAN_CHECK=checkBeans(dataList('beans'));
 const BEANS=BEAN_CHECK.ok;
 
 function newRoast(bean){
@@ -211,4 +214,86 @@ function profile(s,age){
  return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.BT};
 }
 
-if(typeof module!=='undefined')module.exports={BEANS,BEAN_CHECK,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
+/* ===== BUYERS come from data/buyers.js =====
+   A buyer judges a bag by tasting it at its current age (profile(s, age)) against one of their briefs.
+   Every check reads straight off the flavour engine: tags, the four cup bars, the cup score, flaws and crimes. */
+const TAG_FAMILIES={fruity:['berry','stone','tropical'],sweet:['honey','caramel'],roasty:['chocolate','nutty','spice']};
+const TAG_WORDS={floral:'florals',citrus:'citrus',berry:'berry',stone:'stone fruit',tropical:'tropical fruit',winey:'winey ferment',honey:'honey',caramel:'caramel',chocolate:'chocolate',nutty:'nuttiness',spice:'spice',smoke:'smoke',bitter:'bitterness',fruity:'fruit',sweet:'sweetness (honey or caramel)',roasty:'chocolate, nuts or spice'};
+const BAR_KEYS=['acidity','sweetness','body','bitterness'];
+const MOODS=['delighted','happy','meh','refused','expired'];
+function tagValue(p,k){return TAG_FAMILIES[k]?Math.min(10,TAG_FAMILIES[k].reduce((a,x)=>a+(p.tags[x]||0),0)):(p.tags[k]||0);}
+
+function checkBuyers(list){
+ const ok=[],problems=[],warnings=[],ids={};
+ if(!Array.isArray(list)){problems.push('The browser could not read the buyer file at all. Most likely a missing comma, bracket or quote somewhere. The checker (node tools/check-data.js) finds the exact line.');return{ok,problems,warnings};}
+ const isText=v=>typeof v==='string'&&v.trim().length>0;
+ const num=(v,a,b,label,bad)=>{if(typeof v!=='number'||!isFinite(v))bad.push(label+' should be a number'+(typeof v==='string'?' (no quotes round numbers)':''));else if(v<a||v>b)bad.push(label+' is '+v+', should be between '+a+' and '+b);};
+ const KNOWN=['id','name','kind','blurb','pays','patience','crimes','tolerance','lines','briefs'];
+ list.forEach((b,i)=>{
+  const who='Buyer '+(i+1)+(b&&isText(b.name)?' ('+b.name+')':'');const bad=[];
+  if(!b||typeof b!=='object'||Array.isArray(b)){problems.push(who+': is not a { ... } block.');return;}
+  ['id','name','kind','blurb'].forEach(k=>{if(!isText(b[k]))bad.push(k+' should be some words in "quotes"');});
+  num(b.pays,1,500,'pays',bad);num(b.patience,1,30,'patience',bad);num(b.crimes,0,2,'crimes',bad);
+  if(typeof b.crimes==='number'&&Math.round(b.crimes)!==b.crimes)bad.push('crimes should be 0, 1 or 2');
+  if(!b.tolerance||typeof b.tolerance!=='object')bad.push('tolerance should be a { ... } group with "gassy" and "stale"');
+  else{num(b.tolerance.gassy,0,10,'tolerance.gassy',bad);num(b.tolerance.stale,0,10,'tolerance.stale',bad);}
+  if(!b.lines||typeof b.lines!=='object')bad.push('lines should be a { ... } group of moods');
+  else{MOODS.forEach(m=>{const l=b.lines[m];if(!Array.isArray(l)||!l.length||!l.every(isText))bad.push('lines.'+m+' should be a list of sayings in [ "quotes" ]');});
+   for(const m in b.lines)if(MOODS.indexOf(m)<0)warnings.push(who+': lines has a mood "'+m+'", which the game doesn\'t use. Moods are '+MOODS.join(', ')+'.');}
+  if(!Array.isArray(b.briefs)||!b.briefs.length)bad.push('briefs should be a list with at least one order in it');
+  else b.briefs.forEach((r,j)=>{
+   const w='brief '+(j+1);
+   if(!r||typeof r!=='object'){bad.push(w+' is not a { ... } block');return;}
+   if(!isText(r.text))bad.push(w+' needs a "text"');
+   num(r.minScore,0,100,w+' minScore',bad);
+   if(r.want!==undefined){if(!r.want||typeof r.want!=='object')bad.push(w+' want should be a { ... } group');
+    else for(const k in r.want){if(!(k in TAG_WORDS))bad.push(w+' wants "'+k+'", which isn\'t a flavour the game knows');else num(r.want[k],0,10,w+' want.'+k,bad);}}
+   ['min','max'].forEach(mm=>{if(r[mm]===undefined)return;if(!r[mm]||typeof r[mm]!=='object'){bad.push(w+' '+mm+' should be a { ... } group');return;}
+    for(const k in r[mm]){if(BAR_KEYS.indexOf(k)<0)bad.push(w+' '+mm+' has "'+k+'", which isn\'t a cup bar ('+BAR_KEYS.join(', ')+')');else num(r[mm][k],0,10,w+' '+mm+'.'+k,bad);}});
+   for(const k in r)if(['text','want','min','max','minScore'].indexOf(k)<0)warnings.push(who+': '+w+' has "'+k+'", which the game doesn\'t use. Typo?');
+  });
+  for(const k in b)if(KNOWN.indexOf(k)<0)warnings.push(who+': has "'+k+'", which the game doesn\'t use. Typo?');
+  if(isText(b.id)){if(ids[b.id])bad.push('id "'+b.id+'" is already used by '+ids[b.id]);else ids[b.id]=b.name||('buyer '+(i+1));}
+  if(bad.length)problems.push(who+': '+bad.join('; ')+'. Skipped this buyer.');else ok.push(b);
+ });
+ if(!ok.length&&!problems.length)problems.push('The buyer list is empty.');
+ return{ok,problems,warnings};
+}
+let BUYER_CHECK;try{BUYER_CHECK=checkBuyers(dataList('buyers'));}catch(e){if(!IN_NODE)throw e;BUYER_CHECK={ok:[],problems:[e.message],warnings:[]};}
+const BUYERS=BUYER_CHECK.ok;
+
+// Judge one bag (p = profile at its current age) against one brief. Returns the verdict and every check, in words.
+function judge(buyer,brief,p){
+ const checks=[];let pts=0,max=0;
+ const add=(ok,text,gain,loss,weight)=>{checks.push({ok:ok,text:text});max+=weight;pts+=ok===true?gain:ok==='half'?gain/2:-loss;};
+ // crimes: refused outright if worse than they tolerate; tolerated ones still cost a little
+ const worst=p.crimes.reduce((m,c)=>Math.max(m,c.sev),0);
+ if(worst>buyer.crimes){
+  const c=p.crimes.filter(x=>x.sev>buyer.crimes)[0];
+  checks.push({ok:false,text:'Coffee '+(c.sev===2?'felony':'crime')+': "'+c.msg+'" They don\'t accept '+(buyer.crimes===0?'any coffee crimes':'felonies')+'.'});
+  return{verdict:'refused',checks:checks,pay:0,rep:-1,ratio:-1};
+ }
+ p.crimes.forEach(c=>{checks.push({ok:false,text:'They let a misdemeanour slide: "'+c.msg+'"'});pts-=1;});
+ const want=brief.want||{};
+ for(const k in want){const v=tagValue(p,k),need=want[k];
+  const ok=v>=need?true:v>=need*0.5?'half':false;
+  add(ok,'Wanted '+TAG_WORDS[k]+': '+(ok===true?(v>=need+3?'loads of it':'there it is'):ok==='half'?'a hint of it, not enough':'barely any'),2,2,2);}
+ const mn=brief.min||{},mx=brief.max||{};
+ for(const k in mn){const v=p.bars[k],ok=v>=mn[k];add(ok,'Needed '+(k==='body'?'some body':'enough '+k)+': '+(ok?'yes':'came up short'),1,1+Math.floor((mn[k]-v)/2),1);}
+ for(const k in mx){const v=p.bars[k],ok=v<=mx[k];add(ok,(k==='acidity'?'Acidity had to stay gentle':k==='bitterness'?'Bitterness had to stay low':k==='body'?'Body had to stay light':'Sweetness had to stay restrained')+': '+(ok?'it did':k==='acidity'?'too sharp':k==='bitterness'?'too bitter':'too much'),1,1+Math.floor((v-mx[k])/2),1);}
+ const sc=p.score,need=brief.minScore;
+ if(sc>=need){checks.push({ok:true,text:'Cup quality: '+(sc>=need+8?'well above what they hoped for':'good enough for them')});pts+=sc>=need+8?3:2;}
+ else{checks.push({ok:false,text:'Cup quality: below their bar'+(need-sc>=10?', by a lot':'')});pts-=2+Math.floor((need-sc)/5);}
+ max+=3;
+ const g=p.flaws.gassy||0,st=p.flaws.stale||0;
+ if(g>buyer.tolerance.gassy){checks.push({ok:false,text:'Too fresh: it was still gassy when they brewed it'});pts-=3;}
+ if(st>buyer.tolerance.stale){checks.push({ok:false,text:'Too old: '+(st>=7.5?'it tastes of the bag':'it had gone stale')});pts-=3;}
+ if(g<=buyer.tolerance.gassy&&st<=buyer.tolerance.stale&&(g>0.5||st>0.5))checks.push({ok:true,text:'Freshness: not perfect, but they\'ll live with it'});
+ else if(g<=0.5&&st<=0.5)checks.push({ok:true,text:'Freshness: rested and at its best'});
+ const ratio=max>0?pts/max:0;
+ const verdict=ratio>=0.85?'delighted':ratio>=0.5?'happy':ratio>=0.1?'meh':'refused';
+ const PAY={delighted:1.4,happy:1,meh:0.5,refused:0},REP={delighted:2,happy:1,meh:0,refused:-1};
+ return{verdict:verdict,checks:checks,pay:Math.round(buyer.pays*PAY[verdict]),rep:REP[verdict],ratio:ratio};
+}
+
+if(typeof module!=='undefined')module.exports={BEANS,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
