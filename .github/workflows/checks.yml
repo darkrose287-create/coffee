@@ -1,0 +1,19 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Engine syntax
+        run: node --check roastery/engine.js
+      - name: Balance strategies (must run without crashing)
+        run: node tools/test-strategies.js
+      - name: Best-score search
+        run: node tools/search-best.js

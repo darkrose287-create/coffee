@@ -46,3 +46,9 @@ Steady heat 6.6 on any bean should give a clean light roast, roughly 70 to 82. H
 - The roast card "hallucination" line only appears if some pleasant tag survives; a fully raw roast has none, so the joke never fires.
 - The two pages do not share data yet (separate artifacts, separate storage). Merging fixes this.
 - Sound is WebAudio noise bursts (first crack lower and rounder, second crack higher and crisper). Needs a click first to start audio.
+
+## Git workflow
+- `main` is always playable. Never commit straight to it.
+- One branch per idea (`feat/rosette-tab`, `fix/ror-wrap`), then a pull request. CI runs the engine checks.
+- Small commits with plain-English messages. Squash-merge, then delete the branch.
+- Roadmap items live as GitHub issues; reference them in PRs ("Closes #3").
