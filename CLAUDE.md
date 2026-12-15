@@ -12,8 +12,8 @@ Jess's coffee roastery sim, designed with Nox and built with Claude. Think Brewm
 ## What is here
 - `roastery/index.html` is the whole game: two tabs, **Roaster** and **Board** (rosettes, magnets, letters, notes on cork/fridge/chalk). `roastery/engine.js` is the flavour engine (pure logic, no UI). Open `index.html` in a browser, no build step. `#board` in the URL opens the Board tab.
 - `board/index.html` is only a signpost that redirects to the Board tab (the board used to be its own page).
-- Storage (localStorage): `roastery-log-v1` (roast log slips), `roastery-rosettes-v1` (won rosettes, beans roasted, not-yet-seen wins), `roastery-board-v1` (board layout).
-- `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js` and `node tools/search-best.js`.
+- Storage (localStorage): `roastery-log-v1` (recent roast history, used for Dialed In), `roastery-shelf-v1` (today's day number and the batches resting on the shelf, each with a snapshot of its roast state), `roastery-rosettes-v1` (won rosettes, beans roasted, not-yet-seen wins), `roastery-board-v1` (board layout).
+- `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js`, `node tools/search-best.js`, and `node tools/test-resting.js` (cup score by days on the shelf).
 - Both pages were first published as claude.ai artifacts (roaster and board), so they must stay **self-contained HTML**: no frameworks, no build, no external images. Google Fonts (Fraunces, Nunito) are the only outside dependency.
 
 ## The flavour engine (the heart of the game)
@@ -28,6 +28,13 @@ Beans carry **hidden precursors**; heat and time spend them; **flavour tags are 
 - Raw beans have no aromatics: positive tags are damped until the roast approaches first crack heat.
 - The tasting note is crime-led when there are crimes (a felony roast "tastes of" its crimes; pleasant tags become "a hallucination"). Otherwise it's tag-led. Sensible-to-wanky slider changes the register.
 - Roast card hints are cause-based and never use timestamps (a human can't know "at 7:40"): they explain *why* in plain terms. Hover or tap any tag, stamp, bar or crime for a "where did this come from" note.
+
+## Resting: degassing and staleness (v0.3)
+Pure engine logic in `rest()`, `restWindow()`, `restState()`; `profile(s, age)` tastes a roast after `age` days (leave age out for "at its best", which is what the drop card shows).
+- CO2 leaves exponentially (faster for darker roasts). While it's still high it mutes every pleasant tag and adds a **gassy** flaw (sharp, fizzy, hollow).
+- Once the gas stops shielding the beans, oxidation builds day by day (faster for darker roasts). Past a threshold it fades tags, fragile ones first (florals, then fruit, citrus, honey, then caramel/chocolate), dulls sweetness, and adds a **stale** flaw that runs all the way to the "Cardboard, lightly brewed" felony.
+- The best-between window is read off that model, not hand-set: light roasts roughly day 5 to 12 of rest, dark roasts roughly day 3 to 6. Cardboard arrives around day 25 to 30 for light, sooner for dark.
+- Game side: every drop goes onto the **Shelf** (max 12 bags; the oldest goes to the staff kitchen). **End the day** moves time on. **Cup it** re-tastes a batch at its current age, with crimes, hints and why-notes. Each bag has a freshness bar (purple degassing, green best, orange stale) with a marker for today. End the day and the shelf buttons are disabled mid-roast.
 
 ## Beans in v0
 Colombia Huila (washed, forgiving), Ethiopia Guji (natural, fast heating, scorches), Brazil Cerrado (dense, sweet, low acid), Colombia Anaerobic (high ferment and tropical, funk risk). A new process should be a new starting ingredient list, not new rules.
@@ -48,7 +55,7 @@ The Board tab is disabled mid-roast. A new win puts a dot on the Board tab and a
 
 ## Roadmap (Jess's own priorities first)
 1. ~~Merge the board into the roaster as a tab~~ Done (v0.2). Next: real rules for Customer Favourite and Robusta Defender once buyers and blends exist; Dialed In could move to "nail a buyer's brief".
-2. Degassing and staleness: each roast has a best-between-days window, orders are filled from batches, too early is "gassy", too late is "stale, cardboard".
+2. ~~Degassing and staleness~~ Done (v0.3): shelf, days, cupping at any age. Still to do: orders filled *from* shelf batches, which arrives with buyers (item 4).
 3. Airflow slider; robusta yes/no blend lever; blends (1 to 3 roasted batches with percentages).
 4. Buyers: local cafes, online specialty nerds, grocery/bulk, subscription club. Each has bitterness and acidity tolerance. Contract roasting briefs ("chocolatey, low acid, for milk drinks").
 5. Magazine (reviews with scores, sometimes misunderstanding your intent), discontinued-blend events ("I've been buying Morning Mist for five years, what happened?"), supplier relationships and harvest events, label designer with tasting-note generator, farm DLC.

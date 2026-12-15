@@ -71,7 +71,33 @@ function step(s,dt){
 const TAGS={
  floral:'floral',citrus:'citrus',berry:'berry',stone:'stone fruit',tropical:'tropical',winey:'winey',
  honey:'honey',caramel:'caramel',chocolate:'chocolate',nutty:'nutty',spice:'spice',smoke:'smoky',bitter:'bitter'};
-const FLAWS={grassy:'grassy',cereal:'cereal',sour:'sour',baked:'baked',scorched:'scorched',ashy:'ashy'};
+const FLAWS={grassy:'grassy',cereal:'cereal',sour:'sour',baked:'baked',scorched:'scorched',ashy:'ashy',gassy:'gassy',stale:'stale'};
+
+/* ===== RESTING: degassing and staleness =====
+   A fresh roast is full of CO2. The gas masks flavour and makes the cup sharp, fizzy and hollow ("gassy").
+   As the gas leaves, it stops shielding the beans and oxygen gets in. Oxidation builds up day by day and
+   stales the aromatics, fragile ones first: florals, then fruit and acids, then sweetness. At the end it tastes of the bag.
+   Darker roasts are more cracked and oilier: they degas faster AND stale sooner. Nothing here is per-bean. */
+function rest(s,days){
+ const R=clamp((s.maxBT-190)/50);
+ const tauG=3.2-1.6*R,k=0.06+0.06*R;      // gas half-life-ish (days), oxidation per unshielded day
+ let ox=0;for(let d=1;d<=days;d++)ox+=(1-Math.exp(-d/tauG))*k;
+ const gas=Math.exp(-days/tauG);
+ return{days:days,gas:gas,ox:ox,gasEx:clamp((gas-0.25)/0.75),staleEx:clamp((ox-0.7)/1.2,0,1.2)};
+}
+// Best-between window, read off the model: first day the gas stops masking, last day before oxidation shows.
+function restWindow(s){
+ let a=0;while(a<60&&rest(s,a).gasEx>0)a++;
+ let b=a;while(b<120&&rest(s,b+1).staleEx<=0)b++;
+ return{from:a,to:b};
+}
+function restState(r){
+ if(r.gasEx>0)return{k:'gassy',label:'Still degassing'};
+ if(r.staleEx<=0)return{k:'peak',label:'At its best'};
+ if(r.staleEx<0.45)return{k:'fading',label:'Fading'};
+ if(r.staleEx<0.88)return{k:'stale',label:'Stale'};
+ return{k:'cardboard',label:'Cardboard'};
+}
 
 function levelName(BT,cracked){
  if(BT<196)return cracked?'Light':'Pre-crack';
@@ -83,7 +109,8 @@ function levelName(BT,cracked){
  return 'Charcoal';
 }
 
-function profile(s){
+// age (days on the shelf) is optional: leave it out to taste the roast at its best.
+function profile(s,age){
  const b=s.bean,BT=s.maxBT,dev=s.devSec;
  const R=clamp((BT-190)/50);
  const bakeN=clamp(s.bake),scN=clamp(s.scorch);
@@ -107,6 +134,11 @@ function profile(s){
  // aromatics only exist once heat has built them: raw beans taste of almost nothing nice
  const ripe=0.08+0.92*smooth(130,197,s.maxBT);
  for(const k in tags)if(k!=='smoke'&&k!=='bitter')tags[k]*=ripe;
+ // resting: gas hides everything a bit; oxygen eats the fragile stuff first
+ const aged=age==null?null:rest(s,age);
+ const gEx=aged?aged.gasEx:0,xEx=aged?aged.staleEx:0;
+ const FADE={floral:.9,citrus:.7,berry:.7,stone:.7,tropical:.7,winey:.5,honey:.6,caramel:.35,chocolate:.25,nutty:.35,spice:.3};
+ for(const k in FADE)tags[k]*=(1-0.5*gEx)*Math.max(0,1-FADE[k]*xEx);
  for(const k in tags)tags[k]=clamp(tags[k],0,10);
  const flaws={
   grassy:clamp(1-dev/15)*9,
@@ -114,11 +146,13 @@ function profile(s){
   sour:clamp(1-dev/35)*s.acid*7,
   baked:bakeN*9,
   scorched:scN*9,
-  ashy:clamp((s.S-0.3)*12)};
+  ashy:clamp((s.S-0.3)*12),
+  gassy:gEx*7,
+  stale:xEx*8.5};
  for(const k in flaws)flaws[k]=clamp(flaws[k],0,10);
  const bars={
-  acidity:clamp(acidR*10+flaws.sour*0.3,0,10),
-  sweetness:clamp((s.sugar*0.7+s.C*0.9+s.M*0.3)*10,0,10),
+  acidity:clamp(acidR*10*(1-0.5*xEx)+flaws.sour*0.3+flaws.gassy*0.3,0,10),
+  sweetness:clamp((s.sugar*0.7+s.C*0.9+s.M*0.3)*10*(1-0.3*xEx),0,10),
   body:clamp(b.lipid*10*(0.5+0.9*R),0,10),
   bitterness:clamp(s.B*10+s.S*5,0,10)};
  const strong=Object.entries(tags).filter(([k,v])=>v>=3&&k!=='bitter'&&k!=='smoke').length;
@@ -130,7 +164,7 @@ function profile(s){
  let score=60+1.6*Math.min(5,strong)+(balanced?4:0)+(clean?4:0)+((dtr>=0.13&&dtr<=0.24)?3:0)+(fam>=4?4:fam===3?3:fam===2?1.5:0)+(b.diff-1)*1.5*(clean?1:0);
  score-=1.5*Math.min(fl,30)*0.8+Math.max(0,tags.smoke-2)*1.4+Math.max(0,tags.bitter-4)*1.2;
  // --- coffee crimes: flaws past 50% / 75% of their bar, plus extreme roast levels ---
- const CR={grassy:['Technically still a plant.','You have roasted a lawn.'],cereal:['Breakfast, but make it a crime.','Uncooked porridge in a bag.'],sour:['Lemon pith wearing a coffee label.','Battery acid, lightly seasoned.'],baked:['A biscuit that gave up halfway.','Cardboard with ambitions.'],scorched:['Singed round the edges.','Burnt rubber with a price tag.'],ashy:['A cold fireplace in a hot cup.','You are selling ash.']};
+ const CR={grassy:['Technically still a plant.','You have roasted a lawn.'],cereal:['Breakfast, but make it a crime.','Uncooked porridge in a bag.'],sour:['Lemon pith wearing a coffee label.','Battery acid, lightly seasoned.'],baked:['A biscuit that gave up halfway.','Cardboard with ambitions.'],scorched:['Singed round the edges.','Burnt rubber with a price tag.'],ashy:['A cold fireplace in a hot cup.','You are selling ash.'],gassy:['Fizzy. Coffee should not fizz.','A shaken can of cola pretending to be coffee.'],stale:['It has been sitting in the cupboard, thinking.','Cardboard, lightly brewed.']};
  const crimes=[];
  for(const k in flaws){const v=flaws[k];if(v>=7.5)crimes.push({k:k,sev:2,msg:CR[k][1]});else if(v>=5)crimes.push({k:k,sev:1,msg:CR[k][0]});}
  if(s.fcAt===null)crimes.push({k:'nocrack',sev:2,msg:'First crack never came. These are warm green beans.'});
@@ -141,7 +175,7 @@ function profile(s){
  score-=crimePenalty;
  score=clamp(Math.round(score),5,96);
  const ret={floral:b.floral?s.floral/b.floral:0,ester:b.ester?s.ester/b.ester:0,acid:b.acid?s.acid/b.acid:0,ferm:b.ferm?s.ferm/b.ferm:0,sugar:b.sugar?s.sugar/b.sugar:0};
- return{maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.BT};
+ return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.BT};
 }
 
-if(typeof module!=='undefined')module.exports={BEANS,newRoast,step,profile,clamp,smooth};
+if(typeof module!=='undefined')module.exports={BEANS,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
