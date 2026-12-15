@@ -6,20 +6,53 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
 const rnd=(a,b)=>a+Math.random()*(b-a);
 
-const BEANS=[
- {id:'col',name:'Colombia Huila',proc:'Washed',blurb:'Balanced and forgiving. Stone fruit, a little citrus, caramel waiting to happen.',
-  diff:1,density:.80,fcTemp:196,sugar:.70,acid:.70,ester:.50,floral:.15,amino:.55,lipid:.50,ferm:.05,
-  citrusW:.55,fruit:{berry:.1,stone:.7,tropical:.2},mail:{nutty:.35,choc:.45,spice:.2}},
- {id:'eth',name:'Ethiopia Guji',proc:'Natural',blurb:'Blueberry jam and mischief. Low density, so it heats fast and scorches easily.',
-  diff:3,density:.55,fcTemp:194,sugar:.60,acid:.75,ester:.80,floral:.60,amino:.45,lipid:.35,ferm:.35,
-  citrusW:.40,fruit:{berry:.70,stone:.2,tropical:.1},mail:{nutty:.1,choc:.3,spice:.6}},
- {id:'bra',name:'Brazil Cerrado',proc:'Pulped natural',blurb:'A chocolate bear hug. Dense, sweet, low acid. Hard to ruin, hard to make sparkle.',
-  diff:1,density:.90,fcTemp:198,sugar:.85,acid:.30,ester:.10,floral:.02,amino:.70,lipid:.65,ferm:.08,
-  citrusW:.2,fruit:{berry:.2,stone:.6,tropical:.2},mail:{nutty:.5,choc:.45,spice:.05}},
- {id:'ana',name:'Colombia Anaerobic',proc:'96h ferment',blurb:'Weird on purpose. Tropical, boozy, one bad roast from vinegar. Handle with respect.',
-  diff:3,density:.65,fcTemp:195,sugar:.75,acid:.60,ester:.90,floral:.30,amino:.40,lipid:.40,ferm:.75,
-  citrusW:.20,fruit:{berry:.25,stone:.15,tropical:.60},mail:{nutty:.2,choc:.3,spice:.5}}
-];
+/* ===== BEANS come from data/beans.js (a JSON list anyone can edit) =====
+   The browser loads that file before this one. Node tools read it straight off disk.
+   Every bean is checked; a broken one is skipped and the problem is reported, never silently guessed at. */
+const BEAN_SPEC={
+ id:'text',name:'text',proc:'text',blurb:'text',diff:[1,3],density:[0,1],fcTemp:[185,205],
+ sugar:[0,1],acid:[0,1],ester:[0,1],floral:[0,1],amino:[0,1],lipid:[0,1],ferm:[0,1],citrusW:[0,1],
+ fruit:{berry:[0,1],stone:[0,1],tropical:[0,1]},mail:{nutty:[0,1],choc:[0,1],spice:[0,1]}};
+function checkBeans(list){
+ const ok=[],problems=[],warnings=[],ids={};
+ if(!Array.isArray(list)){problems.push('The browser could not read the bean file at all. Most likely a missing comma, bracket or quote somewhere. The checker (node tools/check-data.js) finds the exact line.');return{ok,problems,warnings};}
+ list.forEach((b,i)=>{
+  const who='Bean '+(i+1)+(b&&typeof b.name==='string'?' ('+b.name+')':'');
+  const bad=[];
+  if(!b||typeof b!=='object'||Array.isArray(b)){problems.push(who+': is not a { ... } block.');return;}
+  const field=(spec,val,label)=>{
+   if(spec==='text'){if(typeof val!=='string'||!val.trim())bad.push(label+' should be some words in "quotes"');return;}
+   if(Array.isArray(spec)){if(typeof val!=='number'||!isFinite(val))bad.push(label+' should be a number'+(typeof val==='string'?' (no quotes round numbers)':''));
+    else if(val<spec[0]||val>spec[1])bad.push(label+' is '+val+', should be between '+spec[0]+' and '+spec[1]);return;}
+   if(!val||typeof val!=='object'){bad.push(label+' should be a { ... } group');return;}
+   let sum=0;for(const k in spec){field(spec[k],val[k],label+'.'+k);if(typeof val[k]==='number')sum+=val[k];}
+   for(const k in val)if(!(k in spec))warnings.push(who+': '+label+' has "'+k+'", which the game doesn\'t use. Typo?');
+   if(Math.abs(sum-1)>0.05)warnings.push(who+': '+label+' adds up to '+(+sum.toFixed(2))+'. It should add up to 1.');
+  };
+  for(const k in BEAN_SPEC)field(BEAN_SPEC[k],b[k],k);
+  for(const k in b)if(!(k in BEAN_SPEC))warnings.push(who+': has "'+k+'", which the game doesn\'t use. Typo?');
+  if(b.diff!==undefined&&Math.round(b.diff)!==b.diff)bad.push('diff should be a whole number (1, 2 or 3)');
+  if(typeof b.id==='string'){if(ids[b.id])bad.push('id "'+b.id+'" is already used by '+ids[b.id]);else ids[b.id]=b.name||('bean '+(i+1));}
+  if(bad.length)problems.push(who+': '+bad.join('; ')+'. Skipped this bean.');else ok.push(b);
+ });
+ if(!ok.length&&!problems.length)problems.push('The bean list is empty.');
+ return{ok,problems,warnings};
+}
+// Read a data file ("ROASTERY_DATA.<name> = [ ...JSON... ];") from disk, for Node tools.
+function readDataFile(file,name){
+ const txt=require('fs').readFileSync(file,'utf8');
+ const mark='ROASTERY_DATA.'+name+' =';const at=txt.indexOf(mark);
+ if(at<0)throw new Error(file+': could not find the line "'+mark+'"');
+ const body=txt.slice(at+mark.length,txt.lastIndexOf(';'));
+ try{return JSON.parse(body);}catch(e){
+  const m=/position (\d+)/.exec(e.message);let where='';
+  if(m){const pos=at+mark.length+(+m[1]);where=' (around line '+txt.slice(0,pos).split('\n').length+')';}
+  throw new Error(require('path').basename(file)+' can\'t be read'+where+': '+e.message.replace(/ in JSON at position.*$/,'').replace(/^Unexpected token.*$/,'something unexpected there')+'. Usually a missing comma or quote at the end of the line before, or an extra comma after the last item.');}
+}
+const BEAN_CHECK=checkBeans(typeof module!=='undefined'&&typeof require==='function'
+ ?readDataFile(require('path').join(__dirname,'data','beans.js'),'beans')
+ :(typeof ROASTERY_DATA!=='undefined'?ROASTERY_DATA.beans:undefined));
+const BEANS=BEAN_CHECK.ok;
 
 function newRoast(bean){
  return {bean,t:0,BT:90,Tair:215,heat:62,heatEff:62,drift:0,driftV:0,
@@ -178,4 +211,4 @@ function profile(s,age){
  return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.BT};
 }
 
-if(typeof module!=='undefined')module.exports={BEANS,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
+if(typeof module!=='undefined')module.exports={BEANS,BEAN_CHECK,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};

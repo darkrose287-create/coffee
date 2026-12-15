@@ -52,6 +52,16 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 </header>
 
 <div id="view-roast" role="tabpanel" aria-labelledby="tabRoast">
+<style>
+.datanote{max-width:1240px;margin:0 auto 14px;background:#fbe6df;color:var(--ink);border-left:6px solid var(--bad);border-radius:8px;padding:10px 14px;font-size:13.5px;line-height:1.45;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.datanote b{font-family:Fraunces,serif;font-size:15px;color:var(--bad)}
+.datanote ul{margin:6px 0 4px;padding-left:20px}
+.datanote code{background:rgba(0,0,0,.07);padding:1px 5px;border-radius:4px}
+.datanote.soft{background:#fff3d6;border-left-color:var(--mustard)}
+.datanote.soft b{color:#8a5a14}
+.datanote button{font:inherit;font-size:12px;font-weight:800;border:0;border-radius:999px;padding:3px 10px;background:rgba(0,0,0,.08);cursor:pointer;margin-top:4px}
+</style>
+<div id="dataNote" style="padding:0 20px"></div>
 
 <style>
 .game{display:grid;grid-template-columns:250px minmax(0,1fr) 260px;gap:16px;padding:0 20px 16px;max-width:1280px;margin:0 auto}
@@ -330,6 +340,12 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 </div>
 <div class="toast" id="toast" role="status"></div>
 
+<script>
+/* If a data file has a typo bad enough that the browser can't read it at all, remember which file. */
+window.DATA_ERRORS=[];
+window.addEventListener('error',function(e){if(e.filename&&/\/data\//.test(e.filename))DATA_ERRORS.push({file:e.filename.split('/').pop(),line:e.lineno,msg:e.message});},true);
+</script>
+<script src="data/beans.js"></script>
 <script src="engine.js"></script>
 <script>
 /* ===== Rosettes: shared by the roaster (which awards them) and the board (which hangs them) ===== */
@@ -374,6 +390,18 @@ const Rosettes=(function(){
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
+/* ---------- bean file problems: say what and where, keep going with the good beans ---------- */
+(function(){
+ const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const hard=[],soft=BEAN_CHECK.warnings.slice();
+ (window.DATA_ERRORS||[]).forEach(e=>hard.push(e.file+(e.line?', around line '+e.line:'')+': the browser couldn\'t read it at all ('+e.msg+'). Usually a missing comma, quote or bracket just before that line.'));
+ if(!hard.length||typeof ROASTERY_DATA!=='undefined')BEAN_CHECK.problems.forEach(x=>hard.push(x));
+ if(!hard.length&&!soft.length)return;
+ const host=document.getElementById('dataNote');
+ if(hard.length)host.insertAdjacentHTML('beforeend','<div class="datanote"><b>The bean file has a problem</b><ul>'+hard.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>The file is <code>roastery/data/beans.js</code>. Fix it, save, refresh. '+(BEANS.length?'Everything else still works.':'There are no usable beans, so the roaster is closed until then.')+'</div>');
+ if(soft.length)host.insertAdjacentHTML('beforeend','<div class="datanote soft"><b>Notes on the bean file</b> (the game still runs)<ul>'+soft.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button type="button" onclick="this.parentNode.remove()">Got it</button></div>');
+})();
+if(!BEANS.length){document.querySelector('#view-roast main.game').style.display='none';document.querySelector('#view-roast section.log').style.display='none';window.roastBusy=()=>false;return;}
 let mode='idle', sel=BEANS[0], s=null, speed=6, muted=false, hist=[], lastRec=0, lastProfile=null, lastBeanForCard=null;
 const heatEl=$('heat'), goBtn=$('go'), dropBtn=$('drop');
 
@@ -761,7 +789,7 @@ function saveLog(p,b){
 const SHELF_KEY='roastery-shelf-v1',SHELF_MAX=12;
 function loadShelf(){let d=null;try{d=JSON.parse(localStorage.getItem(SHELF_KEY)||'null')}catch(e){}
  if(!d||typeof d!=='object')d={};if(!(d.day>=1))d.day=1;if(!Array.isArray(d.batches))d.batches=[];
- d.batches=d.batches.filter(x=>x&&x.s&&BEANS.some(b=>b.id===x.beanId));return d;}
+ d.batches=d.batches.filter(x=>x&&x.s);return d;} // batches of a bean missing from the bean file are kept, just not shown
 let SHELF=loadShelf();
 const saveShelf=()=>{try{localStorage.setItem(SHELF_KEY,JSON.stringify(SHELF))}catch(e){}};
 function hydrate(x){return Object.assign({},x.s,{bean:BEANS.find(b=>b.id===x.beanId)});}
@@ -778,7 +806,8 @@ function drawShelf(){
  const host=$('log');
  if(!SHELF.batches.length){host.innerHTML='<div class="empty">Nothing on the shelf yet. Every batch you drop rests here.</div>';return;}
  const busy=mode==='roasting'?' disabled title="Hands on the roaster. The shelf can wait."':'';
- host.innerHTML=SHELF.batches.map((x,i)=>{
+ const lost=SHELF.batches.filter(x=>!BEANS.some(b=>b.id===x.beanId)).length;
+ host.innerHTML=SHELF.batches.filter(x=>BEANS.some(b=>b.id===x.beanId)).map((x,i)=>{
   const st=hydrate(x),age=SHELF.day-x.roastDay,r=rest(st,age),S=restState(r),W=restWindow(st);
   const span=Math.max(W.to+10,age+2,20),pc=d=>clamp(d/span)*100;
   return '<div class="slip batch" style="--r:'+((i%3)-1)*1.2+'deg"><span class="sw" style="background:'+x.col+'"></span><b>'+st.bean.name+'</b>'+
@@ -787,12 +816,13 @@ function drawShelf(){
    '<div class="fresh" title="Purple: still degassing. Green: at its best (day '+(x.roastDay+W.from)+' to '+(x.roastDay+W.to)+'). Orange: going stale."><span class="gas" style="width:'+pc(W.from)+'%"></span><i style="left:'+pc(W.from)+'%;width:'+(pc(W.to+1)-pc(W.from))+'%"></i><u style="left:'+pc(age+.5)+'%"></u></div>'+
    '<span class="st '+S.k+'">'+S.label+'</span> <small style="display:inline">'+age+' day'+(age===1?'':'s')+' of rest</small>'+
    '<div class="row"><button type="button" class="cupit" data-cup="'+x.id+'"'+busy+'>Cup it</button><button type="button" class="binit" data-bin="'+x.id+'" aria-label="Bin this batch"'+busy+'>Bin</button></div></div>';
- }).join('');
+ }).join('')+(lost?'<div class="empty">'+lost+' bag'+(lost===1?' is':'s are')+' hidden because '+(lost===1?'its bean is':'their beans are')+' missing from the bean file. Fix the file and '+(lost===1?'it comes':'they come')+' back.</div>':'');
 }
 $('log').addEventListener('click',e=>{
  const c=e.target.closest('[data-cup]'),bn=e.target.closest('[data-bin]');
  if(mode==='roasting'&&(c||bn)){shelfMsg('Hands on the roaster. The shelf can wait.');return;}
  if(c){const x=SHELF.batches.find(y=>y.id===c.dataset.cup);if(!x)return;
+  if(!BEANS.some(b=>b.id===x.beanId))return;
   const st=hydrate(x),age=SHELF.day-x.roastDay;
   showResult(profile(st,age),st.bean,null,[],st,{age:age,batch:x});}
  if(bn){if(bn.dataset.arm!=='1'){bn.dataset.arm='1';bn.textContent='Sure?';setTimeout(()=>{if(bn.isConnected){bn.dataset.arm='0';bn.textContent='Bin';}},2500);return;}

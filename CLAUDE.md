@@ -11,9 +11,10 @@ Jess's coffee roastery sim, designed with Nox and built with Claude. Think Brewm
 
 ## What is here
 - `roastery/index.html` is the whole game: two tabs, **Roaster** and **Board** (rosettes, magnets, letters, notes on cork/fridge/chalk). `roastery/engine.js` is the flavour engine (pure logic, no UI). Open `index.html` in a browser, no build step. `#board` in the URL opens the Board tab.
+- `roastery/data/` holds the **game data, separate from the logic**, so Jess can edit it without touching code. `data/beans.js` is the bean list. Each data file is a JSON list behind one wrapper line (`ROASTERY_DATA.beans = [ ... ];`). Jess chose that over a bare `.json` so the game still opens by double-click (browsers block reading `.json` files from `file://`). Keep the inside strict JSON. The engine checks every entry (`checkBeans()` / `BEAN_SPEC` in `engine.js`). A broken bean is skipped and reported on a note at the top of the roaster; it is never guessed at. Shelf batches of a missing bean are kept but hidden, never deleted. `node tools/check-data.js` gives plain-English problems with line numbers. **Future data (customers/buyers, blends, events) follows the same pattern**: `data/<thing>.js` + a spec + a check + a line in `check-data.js`.
 - `board/index.html` is only a signpost that redirects to the Board tab (the board used to be its own page).
 - Storage (localStorage): `roastery-log-v1` (recent roast history, used for Dialed In), `roastery-shelf-v1` (today's day number and the batches resting on the shelf, each with a snapshot of its roast state), `roastery-rosettes-v1` (won rosettes, beans roasted, not-yet-seen wins), `roastery-board-v1` (board layout).
-- `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js`, `node tools/search-best.js`, and `node tools/test-resting.js` (cup score by days on the shelf).
+- `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js`, `node tools/search-best.js`, `node tools/test-resting.js`, and `node tools/check-data.js` (checks the data files) (cup score by days on the shelf).
 - Both pages were first published as claude.ai artifacts (roaster and board), so they must stay **self-contained HTML**: no frameworks, no build, no external images. Google Fonts (Fraunces, Nunito) are the only outside dependency.
 
 ## The flavour engine (the heart of the game)
@@ -36,8 +37,8 @@ Pure engine logic in `rest()`, `restWindow()`, `restState()`; `profile(s, age)` 
 - The best-between window is read off that model, not hand-set: light roasts roughly day 5 to 12 of rest, dark roasts roughly day 3 to 6. Cardboard arrives around day 25 to 30 for light, sooner for dark.
 - Game side: every drop goes onto the **Shelf** (max 12 bags; the oldest goes to the staff kitchen). **End the day** moves time on. **Cup it** re-tastes a batch at its current age, with crimes, hints and why-notes. Each bag has a freshness bar (purple degassing, green best, orange stale) with a marker for today. End the day and the shelf buttons are disabled mid-roast.
 
-## Beans in v0
-Colombia Huila (washed, forgiving), Ethiopia Guji (natural, fast heating, scorches), Brazil Cerrado (dense, sweet, low acid), Colombia Anaerobic (high ferment and tropical, funk risk). A new process should be a new starting ingredient list, not new rules.
+## Beans in v0 (edit them in `roastery/data/beans.js`)
+Colombia Huila (washed, forgiving), Ethiopia Guji (natural, fast heating, scorches), Brazil Cerrado (dense, sweet, low acid), Colombia Anaerobic (high ferment and tropical, funk risk). A new process or origin should be a new entry in `data/beans.js`, not new rules.
 
 ## Balance reference (keep when tuning)
 Steady heat 6.6 on any bean should give a clean light roast, roughly 70 to 82. Heat 4.8 for the whole roast should never crack and should be a disaster. Heat 8.5 from the start should scorch. Hard beans scorch at lower drum temperatures and stall sooner than easy beans. Re-run `tools/test-strategies.js` after any engine change.
