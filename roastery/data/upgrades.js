@@ -8,6 +8,7 @@
      cooling 0.6  the cooling tray is slow, so the beans keep roasting
                   for a while after you drop them
      stale 1      plain paper bags
+     batches 3    one gas bottle: three roasts a day, then you have to end the day
    Each upgrade replaces some of those numbers with better ones.
 
    Same JSON rules as the other files. Check with: node tools/check-data.js
@@ -23,6 +24,7 @@
            probe    0 to 10    (0 = the readout tells the truth)
            cooling  0 to 20    (degrees per second the tray cools; higher = beans stop roasting sooner)
            stale    0.3 to 2   (lower = bags stay fresh for longer)
+           batches  1 to 10    (roasts you can do in one day)
    ===================================================================== */
 
 var ROASTERY_DATA = ROASTERY_DATA || {};
@@ -61,5 +63,12 @@ ROASTERY_DATA.upgrades = [
     "blurb": "The drum answers the slider in seconds rather than what feels like a fortnight.",
     "price": 120,
     "effect": { "lag": 1.0 }
+  },
+  {
+    "id": "bottle",
+    "name": "A second gas bottle",
+    "blurb": "Swap bottles mid-afternoon and squeeze in a fourth batch before the neighbours notice.",
+    "price": 110,
+    "effect": { "batches": 4 }
   }
 ];

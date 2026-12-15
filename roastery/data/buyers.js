@@ -11,6 +11,11 @@
    name       the business name
    kind       what sort of buyer (shown small under the name)
    blurb      one line about them
+   tier       1, 2, 3...: which rung of the ladder they're on. Tier 1 orders
+              from day one.
+   unlockAfter  how many good deliveries (happy or delighted) to buyers of the
+              tier below you need before this buyer starts ordering.
+              Use 0 for tier 1.
    pays       pounds for one bag they're happy with. Delighted pays more,
               meh pays less, refused pays nothing.
    patience   days they'll wait for an order before giving up
@@ -38,25 +43,208 @@
 var ROASTERY_DATA = ROASTERY_DATA || {};
 ROASTERY_DATA.buyers = [
   {
+    "id": "bulk",
+    "name": "Bulk Barn Supermarkets",
+    "kind": "Grocery chain",
+    "blurb": "Buys by the pallet. Has never once asked how anything tastes.",
+    "tier": 1,
+    "unlockAfter": 0,
+    "pays": 6,
+    "patience": 3,
+    "crimes": 1,
+    "tolerance": { "gassy": 7, "stale": 7 },
+    "lines": {
+      "delighted": [
+        "Our buyer said 'that's nice'. In nine years he has never said that.",
+        "Shelf it! Put a gold sticker on it! We don't have gold stickers! Order some!"
+      ],
+      "happy": [
+        "Brown, bagged, on time. Perfect.",
+        "It'll sell. Everything sells eventually."
+      ],
+      "meh": [
+        "We'll put it on the bottom shelf.",
+        "Our tasting panel shrugged. That's a pass."
+      ],
+      "refused": [
+        "Even we have standards. Not many. But some.",
+        "Legal said no."
+      ],
+      "expired": [
+        "The pallet slot went to someone else.",
+        "Our system auto-cancelled you. Nobody here noticed."
+      ]
+    },
+    "briefs": [
+      { "text": "Anything brown and legal.", "minScore": 40 },
+      {
+        "text": "Something for the 'Bold' range. They mean bitter.",
+        "min": { "bitterness": 2, "body": 4 },
+        "minScore": 40
+      },
+      {
+        "text": "Own-brand 'Smooth Breakfast'. No surprises.",
+        "max": { "acidity": 6 },
+        "minScore": 48
+      }
+    ]
+  },
+  {
+    "id": "forecourt",
+    "name": "Fill-Up Forecourts",
+    "kind": "Petrol station chain",
+    "blurb": "A bean-to-cup machine next to the windscreen wash. Drivers are tired, not fussy. Mostly.",
+    "tier": 1,
+    "unlockAfter": 0,
+    "pays": 7,
+    "patience": 3,
+    "crimes": 1,
+    "tolerance": { "gassy": 6, "stale": 6 },
+    "lines": {
+      "delighted": [
+        "A lorry driver asked what the beans were. We had to make something up. We said 'artisan'.",
+        "Sales are up next to the pasties. That's the dream."
+      ],
+      "happy": [
+        "Hot, brown, nobody complained. Job done.",
+        "The machine liked it. The machine has never liked anything."
+      ],
+      "meh": [
+        "It's coffee. At a petrol station. Nobody's writing home.",
+        "One review: 'it was there'."
+      ],
+      "refused": [
+        "The machine spat it out. Literally.",
+        "Even at 2am on the M6, no."
+      ],
+      "expired": [
+        "We filled the hopper with something from a cash-and-carry. Sorry.",
+        "The machine sat empty and judged us all."
+      ]
+    },
+    "briefs": [
+      {
+        "text": "Something to keep drivers awake. Strong, please.",
+        "min": { "body": 4, "bitterness": 2 },
+        "minScore": 45
+      },
+      {
+        "text": "A smooth one for the morning commuters.",
+        "max": { "acidity": 5, "bitterness": 5 },
+        "minScore": 50
+      },
+      { "text": "Cheap and cheerful for the vending machine.", "minScore": 42 }
+    ]
+  },
+  {
     "id": "spoon",
     "name": "The Crooked Spoon",
     "kind": "Local cafe",
     "blurb": "Corner cafe, mostly flat whites, one regular who only drinks oat cortados and has opinions.",
+    "tier": 2,
+    "unlockAfter": 4,
     "pays": 12,
     "patience": 4,
     "crimes": 0,
     "tolerance": { "gassy": 2, "stale": 4 },
     "lines": {
-      "delighted": ["Marta did a little dance behind the counter. We'll take this forever.", "The oat cortado man said nothing, which from him is a standing ovation."],
-      "happy": ["Lovely. Goes through milk like a dream.", "Customers are happy, which means we're happy."],
-      "meh": ["It's... fine? We'll use it. Next one better, yeah?", "Bit of a puzzle in milk, but we'll cope."],
-      "refused": ["Sending this back, love. Our regulars would riot.", "We can't put this through the machine. Sorry."],
-      "expired": ["We waited, then bought from the bloke down the road. He's worse, you know.", "Had to close the espresso bar early. Thanks for that."]
+      "delighted": [
+        "Marta did a little dance behind the counter. We'll take this forever.",
+        "The oat cortado man said nothing, which from him is a standing ovation."
+      ],
+      "happy": [
+        "Lovely. Goes through milk like a dream.",
+        "Customers are happy, which means we're happy."
+      ],
+      "meh": [
+        "It's... fine? We'll use it. Next one better, yeah?",
+        "Bit of a puzzle in milk, but we'll cope."
+      ],
+      "refused": [
+        "Sending this back, love. Our regulars would riot.",
+        "We can't put this through the machine. Sorry."
+      ],
+      "expired": [
+        "We waited, then bought from the bloke down the road. He's worse, you know.",
+        "Had to close the espresso bar early. Thanks for that."
+      ]
     },
     "briefs": [
-      { "text": "Chocolatey and low acid, for flat whites.", "want": { "roasty": 4 }, "min": { "body": 4 }, "max": { "acidity": 5 }, "minScore": 62 },
-      { "text": "A house espresso that doesn't bite back.", "want": { "sweet": 3 }, "min": { "sweetness": 4 }, "max": { "bitterness": 4 }, "minScore": 66 },
-      { "text": "Something cosy and nutty for winter.", "want": { "nutty": 2 }, "min": { "body": 4 }, "max": { "acidity": 6 }, "minScore": 60 }
+      {
+        "text": "Chocolatey and low acid, for flat whites.",
+        "want": { "roasty": 4 },
+        "min": { "body": 4 },
+        "max": { "acidity": 5 },
+        "minScore": 66
+      },
+      {
+        "text": "A house espresso that doesn't bite back.",
+        "want": { "sweet": 3 },
+        "min": { "sweetness": 4 },
+        "max": { "bitterness": 4 },
+        "minScore": 70
+      },
+      {
+        "text": "Something cosy and nutty for winter.",
+        "want": { "nutty": 2 },
+        "min": { "body": 4 },
+        "max": { "acidity": 6 },
+        "minScore": 64
+      }
+    ]
+  },
+  {
+    "id": "hive",
+    "name": "Hive Coworking",
+    "kind": "Office kitchen",
+    "blurb": "Forty startups, one espresso machine, a whiteboard rota nobody follows.",
+    "tier": 2,
+    "unlockAfter": 4,
+    "pays": 11,
+    "patience": 4,
+    "crimes": 0,
+    "tolerance": { "gassy": 3, "stale": 4 },
+    "lines": {
+      "delighted": [
+        "Someone put your logo on a slide in an investor pitch. Unclear why. Very proud.",
+        "The kitchen has a queue now. People are networking in it. Help."
+      ],
+      "happy": [
+        "Productivity is up, allegedly. Thanks!",
+        "Nobody's complained on Slack. That's a win."
+      ],
+      "meh": [
+        "It's fine. Someone said it 'pivots a lot'.",
+        "Bit flat. A bit like our Q3."
+      ],
+      "refused": [
+        "The Slack channel is in uproar. We're switching vendors.",
+        "A founder cried. Not the good kind."
+      ],
+      "expired": [
+        "We ran out and had to drink the decaf. Morale is low.",
+        "The kitchen sign now says 'coffee: pending'."
+      ]
+    },
+    "briefs": [
+      {
+        "text": "A crowd-pleaser for the big machine. Nothing weird.",
+        "want": { "sweet": 3 },
+        "max": { "acidity": 5, "bitterness": 4 },
+        "minScore": 64
+      },
+      {
+        "text": "Something chocolatey for the 3pm slump.",
+        "want": { "chocolate": 3 },
+        "min": { "body": 4 },
+        "minScore": 62
+      },
+      {
+        "text": "Bright and fruity for the cold brew tap.",
+        "want": { "fruity": 3 },
+        "max": { "bitterness": 3 },
+        "minScore": 66
+      }
     ]
   },
   {
@@ -64,43 +252,55 @@ ROASTERY_DATA.buyers = [
     "name": "Bloom & Fuss",
     "kind": "Online specialty shop",
     "blurb": "Ships light roasts to people who own scales accurate to a tenth of a gram.",
+    "tier": 3,
+    "unlockAfter": 5,
     "pays": 22,
     "patience": 5,
     "crimes": 0,
     "tolerance": { "gassy": 4, "stale": 1 },
     "lines": {
-      "delighted": ["Our forum has started a thread about this. Forty-two replies. Mostly crying.", "Stunning. We're putting it in the newsletter with a photo of a lemon."],
-      "happy": ["Clean and expressive. The subscribers will approve.", "Good cup. Someone measured the TDS and nodded."],
-      "meh": ["Competent. Unremarkable. We'll sell it as an 'everyday'.", "Someone on the forum called it 'fine'. Ouch."],
-      "refused": ["This would end our reputation. We'll be sending a strongly worded email.", "We cupped it blind and someone said 'supermarket'. No."],
-      "expired": ["The pre-orders have been refunded. Our reviewers are restless.", "We had a launch date. It has passed. Much like our patience."]
+      "delighted": [
+        "Our forum has started a thread about this. Forty-two replies. Mostly crying.",
+        "Stunning. We're putting it in the newsletter with a photo of a lemon."
+      ],
+      "happy": [
+        "Clean and expressive. The subscribers will approve.",
+        "Good cup. Someone measured the TDS and nodded."
+      ],
+      "meh": [
+        "Competent. Unremarkable. We'll sell it as an 'everyday'.",
+        "Someone on the forum called it 'fine'. Ouch."
+      ],
+      "refused": [
+        "This would end our reputation. We'll be sending a strongly worded email.",
+        "We cupped it blind and someone said 'supermarket'. No."
+      ],
+      "expired": [
+        "The pre-orders have been refunded. Our reviewers are restless.",
+        "We had a launch date. It has passed. Much like our patience."
+      ]
     },
     "briefs": [
-      { "text": "Something floral. We will know if it isn't.", "want": { "floral": 3 }, "min": { "acidity": 4 }, "max": { "bitterness": 3 }, "minScore": 74 },
-      { "text": "A fruit bomb for the newsletter.", "want": { "fruity": 5 }, "max": { "bitterness": 3 }, "minScore": 72 },
-      { "text": "Bright and clean. Citrus, please, and nothing roasty.", "want": { "citrus": 3 }, "min": { "acidity": 5 }, "max": { "bitterness": 2 }, "minScore": 70 }
-    ]
-  },
-  {
-    "id": "bulk",
-    "name": "Bulk Barn Supermarkets",
-    "kind": "Grocery chain",
-    "blurb": "Buys by the pallet. Has never once asked how anything tastes.",
-    "pays": 6,
-    "patience": 3,
-    "crimes": 1,
-    "tolerance": { "gassy": 7, "stale": 7 },
-    "lines": {
-      "delighted": ["Our buyer said 'that's nice'. In nine years he has never said that.", "Shelf it! Put a gold sticker on it! We don't have gold stickers! Order some!"],
-      "happy": ["Brown, bagged, on time. Perfect.", "It'll sell. Everything sells eventually."],
-      "meh": ["We'll put it on the bottom shelf.", "Our tasting panel shrugged. That's a pass."],
-      "refused": ["Even we have standards. Not many. But some.", "Legal said no."],
-      "expired": ["The pallet slot went to someone else.", "Our system auto-cancelled you. Nobody here noticed."]
-    },
-    "briefs": [
-      { "text": "Anything brown and legal.", "minScore": 40 },
-      { "text": "Something for the 'Bold' range. They mean bitter.", "min": { "bitterness": 2, "body": 4 }, "minScore": 40 },
-      { "text": "Own-brand 'Smooth Breakfast'. No surprises.", "max": { "acidity": 6 }, "minScore": 48 }
+      {
+        "text": "Something floral. We will know if it isn't.",
+        "want": { "floral": 3 },
+        "min": { "acidity": 4 },
+        "max": { "bitterness": 3 },
+        "minScore": 78
+      },
+      {
+        "text": "A fruit bomb for the newsletter.",
+        "want": { "fruity": 5 },
+        "max": { "bitterness": 3 },
+        "minScore": 76
+      },
+      {
+        "text": "Bright and clean. Citrus, please, and nothing roasty.",
+        "want": { "citrus": 3 },
+        "min": { "acidity": 5 },
+        "max": { "bitterness": 2 },
+        "minScore": 74
+      }
     ]
   },
   {
@@ -108,21 +308,53 @@ ROASTERY_DATA.buyers = [
     "name": "The Monthly Bean Box",
     "kind": "Subscription club",
     "blurb": "Posts a bag a month to four thousand people who all read the tasting card out loud.",
+    "tier": 3,
+    "unlockAfter": 5,
     "pays": 16,
     "patience": 6,
     "crimes": 0,
     "tolerance": { "gassy": 3, "stale": 2 },
     "lines": {
-      "delighted": ["Our inbox is full of photos of people's mugs. In a good way.", "Retention is up. Our accountant smiled. It was frightening."],
-      "happy": ["The members liked it. Two people wrote poems. Short ones.", "Lovely box this month. Thank you."],
-      "meh": ["A few cancellations, nothing dramatic. Let's do better.", "The comments said 'nice'. Just 'nice'."],
-      "refused": ["We can't post this to four thousand people. We'd have to move country.", "Returned, with a sticky note: 'no.'"],
-      "expired": ["The box went out with a biscuit instead. They noticed.", "We missed the post. Members got a sad apology card."]
+      "delighted": [
+        "Our inbox is full of photos of people's mugs. In a good way.",
+        "Retention is up. Our accountant smiled. It was frightening."
+      ],
+      "happy": [
+        "The members liked it. Two people wrote poems. Short ones.",
+        "Lovely box this month. Thank you."
+      ],
+      "meh": [
+        "A few cancellations, nothing dramatic. Let's do better.",
+        "The comments said 'nice'. Just 'nice'."
+      ],
+      "refused": [
+        "We can't post this to four thousand people. We'd have to move country.",
+        "Returned, with a sticky note: 'no.'"
+      ],
+      "expired": [
+        "The box went out with a biscuit instead. They noticed.",
+        "We missed the post. Members got a sad apology card."
+      ]
     },
     "briefs": [
-      { "text": "Something weird for the adventurous tier.", "want": { "winey": 3, "fruity": 4 }, "max": { "bitterness": 3 }, "minScore": 70 },
-      { "text": "A crowd-pleaser for the starter box.", "want": { "sweet": 4 }, "max": { "acidity": 6, "bitterness": 4 }, "minScore": 68 },
-      { "text": "Dessert in a mug for the holiday box.", "want": { "caramel": 3, "chocolate": 2 }, "min": { "sweetness": 5 }, "minScore": 66 }
+      {
+        "text": "Something weird for the adventurous tier.",
+        "want": { "winey": 3, "fruity": 4 },
+        "max": { "bitterness": 3 },
+        "minScore": 74
+      },
+      {
+        "text": "A crowd-pleaser for the starter box.",
+        "want": { "sweet": 4 },
+        "max": { "acidity": 6, "bitterness": 4 },
+        "minScore": 72
+      },
+      {
+        "text": "Dessert in a mug for the holiday box.",
+        "want": { "caramel": 3, "chocolate": 2 },
+        "min": { "sweetness": 5 },
+        "minScore": 70
+      }
     ]
   }
 ];

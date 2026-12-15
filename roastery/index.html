@@ -34,7 +34,7 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1>Roastery <small>roast toy v0.5</small></h1>
+  <h1>Roastery <small>roast toy v0.6</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
     <button type="button" role="tab" id="tabShop" aria-selected="false" aria-controls="view-shop">Merchant</button>
@@ -152,6 +152,7 @@ details.how ul{padding-left:18px;margin:8px 0 0}
         <input id="heat" type="range" min="0" max="100" step="1" value="66">
         <div class="air" id="air">Drum air: –</div>
         <div class="air" id="kitLine"></div>
+        <div class="air gas" id="gasLine"></div>
       </div>
       <div class="btns">
         <button class="btn go" id="go" type="button">Charge the drum</button>
@@ -190,6 +191,15 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 .slip b{font-family:Fraunces,serif}
 .slip .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .empty{color:#a99277;font-size:13px}
+.heat .gas{font-weight:800;color:var(--terra)}
+.ladder{font-size:12.5px;color:#c9b08f;margin:-4px 0 10px}
+.ladder b{color:var(--mustard)}
+.ticket .tier{float:right;font-size:10.5px;font-weight:800;color:var(--ink2);border:1px solid #d9c9ad;border-radius:999px;padding:1px 7px;letter-spacing:.4px}
+.ticket .row2{display:flex;gap:6px}
+.ticket .row2 button{margin-top:8px}
+.ticket button.pass{background:var(--paper2);color:var(--ink2);width:auto;flex:none}
+.ticket button.pass[data-arm="1"]{background:var(--bad);color:var(--cream)}
+.wordnews{background:#e6f1ec;border-left:4px solid var(--teal);padding:8px 12px;border-radius:6px;font-size:13.5px;margin:8px 0}
 .orders{max-width:1280px;margin:0 auto;padding:0 20px 18px}
 .orders[hidden]{display:none}
 .till{font-family:Fraunces,serif;font-size:15px;color:var(--mustard)}
@@ -246,6 +256,7 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 </style>
 <section class="orders" id="orders" aria-label="Order book">
   <div class="shelfhead"><h2>Order book</h2><span class="till" id="till">£0 in the till</span><span class="sub">Send a bag from the shelf. They taste it the day it arrives, so freshness counts.</span></div>
+  <div class="ladder" id="ladder"></div>
   <div class="news" id="news"></div>
   <div class="ticketrow" id="tickets"></div>
 </section>
@@ -509,9 +520,10 @@ const KNOB_WORDS={
  lag:['Burner',v=>v<=1?'quick':v<=1.25?'sluggish':'slow'],
  probe:['Probe',v=>v<=0?'honest':v<=2?'slightly jittery':'jittery'],
  cooling:['Cooling tray',v=>v<=0?'instant':v>=3?'fan-cooled':v>=1.5?'decent':'slow'],
- stale:['Bags',v=>v<1?'valve bags':'paper bags']};
-const knobGood=(k,v)=>k==='wobble'?v<=1:k==='lag'?v<=1:k==='probe'?v<=0:k==='cooling'?(v<=0||v>=3):v<1;
-const KNOB_PHRASE={wobble:v=>KNOB_WORDS.wobble[1](v)+' flame',lag:v=>KNOB_WORDS.lag[1](v)+' burner',probe:v=>KNOB_WORDS.probe[1](v)+' probe',cooling:v=>v<=0?'instant cooling':v>=3?'fan-cooled tray':KNOB_WORDS.cooling[1](v)+' cooling tray',stale:v=>KNOB_WORDS.stale[1](v)};
+ stale:['Bags',v=>v<1?'valve bags':'paper bags'],
+ batches:['Gas',v=>v+' roasts a day']};
+const knobGood=(k,v)=>k==='wobble'?v<=1:k==='lag'?v<=1:k==='probe'?v<=0:k==='cooling'?(v<=0||v>=3):k==='batches'?v>=4:v<1;
+const KNOB_PHRASE={wobble:v=>KNOB_WORDS.wobble[1](v)+' flame',lag:v=>KNOB_WORDS.lag[1](v)+' burner',probe:v=>KNOB_WORDS.probe[1](v)+' probe',cooling:v=>v<=0?'instant cooling':v>=3?'fan-cooled tray':KNOB_WORDS.cooling[1](v)+' cooling tray',stale:v=>KNOB_WORDS.stale[1](v),batches:v=>v+' roasts a day'};
 function kitLine(){return Object.keys(KNOB_PHRASE).map(k=>KNOB_PHRASE[k](KIT[k])).join(' · ');}
 let mode='idle', sel=myBeans()[0]||BEANS[0], s=null, speed=6, muted=false, hist=[], lastRec=0, lastProfile=null, lastBeanForCard=null;
 const heatEl=$('heat'), goBtn=$('go'), dropBtn=$('drop');
@@ -663,7 +675,17 @@ $('speed').onchange=function(){speed=+this.value;};
 /* ---------- roast flow ---------- */
 let popAcc=0,bannerT=0;
 function showBanner(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');}
+/* ---------- gas: only so many roasts a day ---------- */
+function roastsToday(){return SHELF.roasted&&SHELF.roasted.day===SHELF.day?SHELF.roasted.n:0;}
+function gasLeft(){return Math.max(0,KIT.batches-roastsToday());}
+function drawGas(){
+ const left=gasLeft();
+ $('gasLine').textContent='Gas: '+'●'.repeat(left)+'○'.repeat(Math.max(0,KIT.batches-left))+' '+(left?left+' roast'+(left===1?'':'s')+' left today':'bottle empty. End the day to roast again.');
+ if(mode!=='roasting'){goBtn.disabled=!left;goBtn.textContent=!left?'Out of gas':mode==='done'?'Roast again':'Charge the drum';}
+}
 function startRoast(){
+ if(!gasLeft()){drawGas();$('phase').textContent='The gas bottle is empty. End the day and it gets swapped.';return;}
+ SHELF.roasted={day:SHELF.day,n:roastsToday()+1};saveShelf();
  initAudio();if(ac&&ac.state==='suspended')ac.resume();
  s=newRoast(sel,KIT);s.heat=+heatEl.value;s.heatEff=s.heat;probeA=0;probeB=0;
  hist=[{t:0,BT:s.BT,ror:0}];lastRec=0;mode='roasting';
@@ -676,7 +698,7 @@ function lockBoard(on){['tabBoard','tabShop'].forEach(id=>{const t=$(id);t.disab
 window.roastBusy=()=>mode==='roasting';
 function dropRoast(reason){
  if(mode!=='roasting')return;
- mode='done';stopRumble();dropBtn.disabled=true;goBtn.disabled=false;goBtn.textContent='Roast again';
+ mode='done';stopRumble();dropBtn.disabled=true;goBtn.disabled=false;goBtn.textContent='Roast again';drawGas();
  coast(s);s.BT=s.dropBT; // beans keep roasting on the cooling tray until they're cool; then show the drop temperature again
  lastProfile=profile(s);lastBeanForCard=sel;
  lockBoard(false);
@@ -893,7 +915,7 @@ function showResult(p,b,reason,won,st,cup){
  const upd=()=>{$('note').textContent=noteText(p,$('wank').value/100);};
  $('wank').oninput=upd;upd();
  if(cup){$('shelfBack').onclick=()=>{$('veil').classList.remove('on');};return;}
- $('again').onclick=()=>{$('veil').classList.remove('on');mode='idle';s=null;hist=[];goBtn.textContent='Charge the drum';renderChem(newRoast(sel));$('phase').textContent='Pick a bag, then charge the drum';drawBags();};
+ $('again').onclick=()=>{$('veil').classList.remove('on');mode='idle';s=null;hist=[];goBtn.textContent='Charge the drum';renderChem(newRoast(sel));$('phase').textContent=gasLeft()?'Pick a bag, then charge the drum':'That\'s the gas gone for today. End the day when you\'re ready.';drawBags();drawGas();};
  $('curve').onclick=()=>{$('veil').classList.remove('on');};
 }
 
@@ -954,28 +976,41 @@ const TRADE_KEY='roastery-trade-v1',ORDERS_MAX=4;
 function loadTrade(){let d=null;try{d=JSON.parse(localStorage.getItem(TRADE_KEY)||'null')}catch(e){}
  if(!d||typeof d!=='object')d={};if(typeof d.wallet!=='number')d.wallet=0;
  ['rep','delights'].forEach(k=>{if(!d[k]||typeof d[k]!=='object')d[k]={};});
- if(!Array.isArray(d.orders))d.orders=[];if(!Array.isArray(d.news))d.news=[];return d;}
+ if(!Array.isArray(d.orders))d.orders=[];if(!Array.isArray(d.news))d.news=[];
+ ['good','met'].forEach(k=>{if(!d[k]||typeof d[k]!=='object')d[k]={};});return d;}
 let TRADE=loadTrade();
 const saveTrade=()=>{try{localStorage.setItem(TRADE_KEY,JSON.stringify(TRADE))}catch(e){}};
 const buyerOf=o=>BUYERS.find(b=>b.id===o.buyerId);
 const briefOf=o=>{const b=buyerOf(o);return b&&b.briefs[o.brief];};
 const repOf=id=>typeof TRADE.rep[id]==='number'?TRADE.rep[id]:2;
 const pickLine=(b,m)=>b.lines[m][Math.floor(Math.random()*b.lines[m].length)];
-function spawnOrder(){
+/* the ladder: tier 1 orders from day one; each buyer above waits for enough good deliveries to the tier below */
+const lowestTier=()=>BUYERS.reduce((m,b)=>Math.min(m,b.tier),99);
+const goodAt=tier=>TRADE.good[tier]||0;
+function isOpen(b){return !!TRADE.met[b.id]||b.unlockAfter===0||b.tier<=lowestTier()||goodAt(b.tier-1)>=b.unlockAfter;}
+function meetNew(){ // returns buyers who just started ordering
+ const fresh=BUYERS.filter(b=>!TRADE.met[b.id]&&isOpen(b));fresh.forEach(b=>TRADE.met[b.id]=true);return fresh;}
+function nextRung(){
+ const locked=BUYERS.filter(b=>!isOpen(b));if(!locked.length)return null;
+ const tier=locked.reduce((m,b)=>Math.min(m,b.tier),99),rung=locked.filter(b=>b.tier===tier);
+ const need=Math.min.apply(null,rung.map(b=>b.unlockAfter))-goodAt(tier-1);
+ return{tier:tier,need:need,who:rung.map(b=>b.kind.toLowerCase())};}
+function spawnOrder(only){
  const open=TRADE.orders.map(o=>o.buyerId+'/'+o.brief);
- const opts=[];BUYERS.forEach(b=>b.briefs.forEach((br,i)=>{if(open.indexOf(b.id+'/'+i)<0)opts.push({b:b,i:i,w:Math.max(0.3,1+repOf(b.id)/4)/b.briefs.length});}));
+ const opts=[];BUYERS.filter(b=>only?b===only:isOpen(b)).forEach(b=>b.briefs.forEach((br,i)=>{if(open.indexOf(b.id+'/'+i)<0)opts.push({b:b,i:i,w:Math.max(0.3,1+repOf(b.id)/4)/b.briefs.length});}));
  if(!opts.length)return false;
  let r=Math.random()*opts.reduce((a,o)=>a+o.w,0),o=opts[0];for(const x of opts){r-=x.w;if(r<=0){o=x;break;}}
  TRADE.orders.push({id:'o'+Date.now().toString(36)+Math.floor(Math.random()*1e4),buyerId:o.b.id,brief:o.i,placed:SHELF.day,due:SHELF.day+o.b.patience});
  return true;
 }
-function tradeBoot(){if(!BUYERS.length)return;if(!TRADE.started){TRADE.started=true;spawnOrder();spawnOrder();saveTrade();}}
+function tradeBoot(){if(!BUYERS.length)return;meetNew();if(!TRADE.started){TRADE.started=true;spawnOrder();spawnOrder();}saveTrade();}
 function tradeNewDay(){
  if(!BUYERS.length)return;
  TRADE.news=[];
  TRADE.orders=TRADE.orders.filter(o=>{const b=buyerOf(o);if(!b)return true; // buyer missing from the file: keep, hidden
   if(SHELF.day>o.due){TRADE.rep[b.id]=repOf(b.id)-1;TRADE.news.push({who:b.name,text:'gave up waiting.',q:pickLine(b,'expired')});return false;}return true;});
  const live=()=>TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o)).length;
+ meetNew().forEach(b=>{TRADE.news.push({who:b.name,text:'has heard about you and sent their first order.'});spawnOrder(b);});
  while(live()<2&&spawnOrder()){} // stops if every brief is already open (tiny buyer files)
  if(live()<ORDERS_MAX&&Math.random()<0.55&&spawnOrder()){TRADE.news.push({who:buyerOf(TRADE.orders[TRADE.orders.length-1]).name,text:'sent a new order.'});}
  saveTrade();
@@ -985,17 +1020,24 @@ const repDots=n=>{const v=Math.max(0,Math.min(10,n));return '●'.repeat(Math.ro
 function drawOrders(){
  const sec=$('orders');sec.hidden=!BUYERS.length;if(!BUYERS.length)return;
  $('till').textContent='£'+TRADE.wallet+' in the till';if($('shopTill'))$('shopTill').textContent='£'+TRADE.wallet+' in the till';
+ const nr=nextRung();
+ $('ladder').innerHTML=nr?'Next rung: <b>'+nr.need+' more good deliver'+(nr.need===1?'y':'ies')+'</b> (happy or delighted) to tier '+(nr.tier-1)+' buyers, and the '+[...new Set(nr.who)].join(' and ')+' start ordering.':'Everyone knows your name now.';
  $('news').innerHTML=TRADE.news.map(n=>'<p><b>'+esc2(n.who)+'</b> '+esc2(n.text)+(n.q?' <q>'+esc2(n.q)+'</q>':'')+'</p>').join('');
  const live=TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o));
  const busy=mode==='roasting'?' disabled title="Hands on the roaster. Orders can wait."':'';
  $('tickets').innerHTML=live.length?live.map((o,i)=>{const b=buyerOf(o),br=briefOf(o),left=o.due-SHELF.day;
-  return '<div class="ticket" style="--r:'+((i%3)-1)*0.8+'deg"><div class="who">'+esc2(b.name)+'</div><div class="kind">'+esc2(b.kind)+'</div>'+
+  return '<div class="ticket" style="--r:'+((i%3)-1)*0.8+'deg"><span class="tier">TIER '+b.tier+'</span><div class="who">'+esc2(b.name)+'</div><div class="kind">'+esc2(b.kind)+'</div>'+
    '<div class="brief">"'+esc2(br.text)+'"</div>'+
    '<div class="meta"><span class="due'+(left<=1?' soon':'')+'">'+(left<=0?'Due today':left===1?'Due tomorrow':'Due in '+left+' days')+'</span><span>pays ~£'+b.pays+'</span><span class="rep" title="How much they like you">'+repDots(repOf(b.id))+'</span></div>'+
-   '<button type="button" data-send="'+o.id+'"'+busy+'>Send a bag</button></div>';}).join('')
+   '<div class="row2"><button type="button" data-send="'+o.id+'"'+busy+'>Send a bag</button><button type="button" class="pass" data-pass="'+o.id+'"'+busy+' title="Turn it down politely. No hard feelings, no money.">Pass</button></div></div>';}).join('')
   :'<div class="empty">No open orders. End the day and someone will want something.</div>';
 }
 $('tickets').addEventListener('click',e=>{
+ const ps=e.target.closest('[data-pass]');
+ if(ps&&mode!=='roasting'){
+  if(ps.dataset.arm!=='1'){ps.dataset.arm='1';ps.textContent='Sure?';setTimeout(()=>{if(ps.isConnected){ps.dataset.arm='0';ps.textContent='Pass';}},2500);return;}
+  const o=TRADE.orders.find(x=>x.id===ps.dataset.pass);if(!o)return;const b=buyerOf(o);
+  TRADE.orders=TRADE.orders.filter(x=>x!==o);TRADE.news.push({who:b.name,text:'took the no gracefully. Next time, maybe.'});saveTrade();drawOrders();return;}
  const btn=e.target.closest('[data-send]');if(!btn||mode==='roasting')return;
  const o=TRADE.orders.find(x=>x.id===btn.dataset.send);if(!o)return;pickBag(o);
 });
@@ -1021,6 +1063,8 @@ function deliver(o,x){
  TRADE.orders=TRADE.orders.filter(y=>y.id!==o.id);
  TRADE.wallet+=j.pay;TRADE.rep[b.id]=Math.max(-2,Math.min(10,repOf(b.id)+j.rep));
  if(j.verdict==='delighted')TRADE.delights[b.id]=(TRADE.delights[b.id]||0)+1;
+ if(j.verdict==='delighted'||j.verdict==='happy')TRADE.good[b.tier]=goodAt(b.tier)+1;
+ const newcomers=meetNew();newcomers.forEach(nb=>{TRADE.news.push({who:nb.name,text:'has heard about you and sent their first order.'});spawnOrder(nb);});
  saveTrade();
  const won=[];
  if((TRADE.delights[b.id]||0)>=3&&Rosettes.win('fav',b.name+' delighted three times'))won.push('fav');
@@ -1031,6 +1075,7 @@ function deliver(o,x){
   '<div class="quote">"'+esc2(pickLine(b,j.verdict))+'"</div>'+
   '<ul class="checks">'+j.checks.map(c=>'<li class="'+(c.ok===true?'y':c.ok==='half'?'h':'n')+'">'+esc2(c.text)+'</li>').join('')+'</ul>'+
   '<div class="paid"><span>'+(j.pay?'+£'+j.pay:'£0')+'</span><span>'+(j.rep>0?'They like you more':j.rep<0?'They like you less':'They feel the same about you')+'</span></div>'+
+  (newcomers.length?'<div class="wordnews">Word gets around. <b>'+newcomers.map(nb=>esc2(nb.name)).join('</b> and <b>')+'</b> '+(newcomers.length===1?'has':'have')+' heard about you. Their first order is already in the book.</div>':'')+
   '<div id="wonHost"></div>'+
   '<div class="resbtns"><button class="btn go" id="dealDone" type="button">'+(j.verdict==='refused'?'Ouch':j.verdict==='meh'?'Fair enough':'Lovely')+'</button></div>';
  celebrate(won);
@@ -1068,7 +1113,7 @@ $('shopBeans').addEventListener('click',e=>{const btn=e.target.closest('[data-bu
   drawShop();drawBags();drawOrders();shopToast(b.name+' is in your sample bags now.');});});
 $('shopKit').addEventListener('click',e=>{const btn=e.target.closest('[data-buykit]');if(!btn)return;const u=UPGRADES.find(x=>x.id===btn.dataset.buykit);if(!u)return;
  armBuy(btn,'Sure? £'+u.price,()=>{if(TRADE.wallet<u.price)return;TRADE.wallet-=u.price;OWNED.upgrades.push(u.id);saveTrade();saveOwned();
-  KIT=kitFor(OWNED.upgrades);$('kitLine').textContent='Your kit: '+kitLine();drawShop();drawOrders();shopToast(u.name+': fitted.');});});
+  KIT=kitFor(OWNED.upgrades);$('kitLine').textContent='Your kit: '+kitLine();drawGas();drawShop();drawOrders();shopToast(u.name+': fitted.');});});
 $('newGame').onclick=function(){
  if(this.dataset.arm!=='1'){this.dataset.arm='1';this.textContent='Really start over?';setTimeout(()=>{this.dataset.arm='0';this.textContent='New game';},3000);return;}
  ['roastery-owned-v1','roastery-trade-v1','roastery-shelf-v1','roastery-log-v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
@@ -1079,12 +1124,12 @@ window.Merchant={shown:drawShop};
 const DAYQ=['The shelf smells like a promise.','Somewhere, a bag is quietly degassing.','The beans have been thinking about things.','Overnight, the CO2 made a run for it.','A new day. The roaster is warm already.','The bags exhale. You exhale.'];
 $('endDay').onclick=()=>{
  if(mode==='roasting'){shelfMsg('Finish the roast first. Nobody goes home mid-batch.');return;}
- SHELF.day++;saveShelf();tradeNewDay();drawShelf();drawOrders();showBanner('DAY '+SHELF.day);
+ SHELF.day++;saveShelf();tradeNewDay();drawShelf();drawOrders();drawGas();showBanner('DAY '+SHELF.day);
  if(mode==='idle')$('phase').textContent=DAYQ[Math.floor(Math.random()*DAYQ.length)];
 };
 
 /* ---------- boot ---------- */
-buildChem();drawBags();renderChem(newRoast(sel));drawShelf();tradeBoot();drawOrders();$('kitLine').textContent='Your kit: '+kitLine();resize();heatEl.oninput();
+buildChem();drawBags();renderChem(newRoast(sel));drawShelf();tradeBoot();drawOrders();$('kitLine').textContent='Your kit: '+kitLine();drawGas();resize();heatEl.oninput();
 requestAnimationFrame(frame);
 })();
 </script>

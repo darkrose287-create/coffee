@@ -65,11 +65,12 @@ const BEANS=BEAN_CHECK.ok;
    cooling  how fast the cooling tray takes heat out after you drop, in C per second. Until the beans are
             below about 150 C they keep roasting on the tray. 0 means instant (a reference for the balance tools only).
    stale    how fast bagged coffee goes stale (multiplies oxidation on the shelf)
+   batches  how many roasts you can do in one day before the gas runs out
    STARTER_KIT is the second-hand roaster everyone starts with. Upgrades (data/upgrades.js) replace values.
    CLASSIC_KIT reproduces the game before kit existed; the balance tools use it unless told otherwise. */
-const KIT_KNOBS={wobble:[0.3,3],lag:[0.5,3],probe:[0,10],cooling:[0,20],stale:[0.3,2]};
-const STARTER_KIT={wobble:1.6,lag:1.5,probe:4,cooling:0.6,stale:1};
-const CLASSIC_KIT={wobble:1,lag:1,probe:0,cooling:0,stale:1};
+const KIT_KNOBS={wobble:[0.3,3],lag:[0.5,3],probe:[0,10],cooling:[0,20],stale:[0.3,2],batches:[1,10]};
+const STARTER_KIT={wobble:1.6,lag:1.5,probe:4,cooling:0.6,stale:1,batches:3};
+const CLASSIC_KIT={wobble:1,lag:1,probe:0,cooling:0,stale:1,batches:3};
 function newRoast(bean,kit){
  kit=kit||CLASSIC_KIT;
  return {bean,kit,t:0,BT:90,Tair:215,heat:62,heatEff:62,drift:0,driftV:0,
@@ -254,11 +255,13 @@ function checkBuyers(list){
  if(!Array.isArray(list)){problems.push('The browser could not read the buyer file at all. Most likely a missing comma, bracket or quote somewhere. The checker (node tools/check-data.js) finds the exact line.');return{ok,problems,warnings};}
  const isText=v=>typeof v==='string'&&v.trim().length>0;
  const num=(v,a,b,label,bad)=>{if(typeof v!=='number'||!isFinite(v))bad.push(label+' should be a number'+(typeof v==='string'?' (no quotes round numbers)':''));else if(v<a||v>b)bad.push(label+' is '+v+', should be between '+a+' and '+b);};
- const KNOWN=['id','name','kind','blurb','pays','patience','crimes','tolerance','lines','briefs'];
+ const KNOWN=['id','name','kind','blurb','tier','unlockAfter','pays','patience','crimes','tolerance','lines','briefs'];
  list.forEach((b,i)=>{
   const who='Buyer '+(i+1)+(b&&isText(b.name)?' ('+b.name+')':'');const bad=[];
   if(!b||typeof b!=='object'||Array.isArray(b)){problems.push(who+': is not a { ... } block.');return;}
   ['id','name','kind','blurb'].forEach(k=>{if(!isText(b[k]))bad.push(k+' should be some words in "quotes"');});
+  num(b.tier,1,5,'tier',bad);if(typeof b.tier==='number'&&Math.round(b.tier)!==b.tier)bad.push('tier should be a whole number');
+  num(b.unlockAfter,0,100,'unlockAfter',bad);
   num(b.pays,1,500,'pays',bad);num(b.patience,1,30,'patience',bad);num(b.crimes,0,2,'crimes',bad);
   if(typeof b.crimes==='number'&&Math.round(b.crimes)!==b.crimes)bad.push('crimes should be 0, 1 or 2');
   if(!b.tolerance||typeof b.tolerance!=='object')bad.push('tolerance should be a { ... } group with "gassy" and "stale"');
@@ -283,6 +286,7 @@ function checkBuyers(list){
   if(bad.length)problems.push(who+': '+bad.join('; ')+'. Skipped this buyer.');else ok.push(b);
  });
  if(!ok.length&&!problems.length)problems.push('The buyer list is empty.');
+ if(ok.length&&!ok.some(b=>b.tier===1||b.unlockAfter===0))warnings.push('No buyer is open from the start (tier 1, or unlockAfter 0), so nobody will ever order. The lowest tier is opened anyway.');
  return{ok,problems,warnings};
 }
 let BUYER_CHECK;try{BUYER_CHECK=checkBuyers(dataList('buyers'));}catch(e){if(!IN_NODE)throw e;BUYER_CHECK={ok:[],problems:[e.message],warnings:[]};}
@@ -317,7 +321,7 @@ function judge(buyer,brief,p){
  if(g<=buyer.tolerance.gassy&&st<=buyer.tolerance.stale&&(g>0.5||st>0.5))checks.push({ok:true,text:'Freshness: not perfect, but they\'ll live with it'});
  else if(g<=0.5&&st<=0.5)checks.push({ok:true,text:'Freshness: rested and at its best'});
  const ratio=max>0?pts/max:0;
- const verdict=ratio>=0.85?'delighted':ratio>=0.5?'happy':ratio>=0.1?'meh':'refused';
+ const verdict=ratio>=0.9?'delighted':ratio>=0.65?'happy':ratio>=0.25?'meh':'refused';
  const PAY={delighted:1.4,happy:1,meh:0.5,refused:0},REP={delighted:2,happy:1,meh:0,refused:-1};
  return{verdict:verdict,checks:checks,pay:Math.round(buyer.pays*PAY[verdict]),rep:REP[verdict],ratio:ratio};
 }
