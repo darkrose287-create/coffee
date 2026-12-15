@@ -34,9 +34,10 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1>Roastery <small>roast toy v0.4</small></h1>
+  <h1>Roastery <small>roast toy v0.5</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
+    <button type="button" role="tab" id="tabShop" aria-selected="false" aria-controls="view-shop">Merchant</button>
     <button type="button" role="tab" id="tabBoard" aria-selected="false" aria-controls="view-board">Board<span class="dot" aria-hidden="true"></span></button>
   </nav>
   <div class="tools" id="roastTools">
@@ -150,6 +151,7 @@ details.how ul{padding-left:18px;margin:8px 0 0}
         <label for="heat">Heat <output id="heatOut">6.6</output></label>
         <input id="heat" type="range" min="0" max="100" step="1" value="66">
         <div class="air" id="air">Drum air: –</div>
+        <div class="air" id="kitLine"></div>
       </div>
       <div class="btns">
         <button class="btn go" id="go" type="button">Charge the drum</button>
@@ -356,6 +358,44 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--wood);color:var(--cream);padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
 .toast.on{opacity:1}
 </style>
+<style>
+.shop{max-width:1280px;margin:0 auto;padding:0 20px 40px;display:grid;gap:16px}
+.shop .card h2{font-size:20px;margin-bottom:2px}
+.shophead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:0 20px;max-width:1280px;margin:0 auto 12px}
+.shophead h2{font-size:22px}
+.shophead .till{font-size:18px}
+.shophead .sub{font-size:13px;color:#a99277}
+.cap2{font-size:13px;color:var(--ink2);margin:0 0 12px;line-height:1.4}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.ware{background:var(--cream);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;border:2px solid transparent}
+.ware.own{border-color:#9cc7b4;background:#f3f8f2}
+.ware b{font-family:Fraunces,serif;font-size:16px}
+.ware .proc{font-size:12px;color:var(--ink2)}
+.ware p{margin:2px 0;font-size:13px;line-height:1.38;color:#5a4636}
+.ware .traits{font-size:12px;color:var(--teal);font-weight:800}
+.ware .diff{font-size:11px;color:var(--terra);font-weight:800;letter-spacing:.5px}
+.ware .fx{font-size:12.5px;color:var(--teal);font-weight:700}
+.ware .buy{margin-top:auto;padding-top:8px}
+.ware button{font:inherit;font-weight:800;font-size:13px;border:0;border-radius:9px;padding:7px 12px;cursor:pointer;background:var(--terra);color:var(--cream);width:100%}
+.ware button[data-arm="1"]{background:var(--teal)}
+.ware button[disabled]{background:var(--paper2);color:var(--ink2);cursor:not-allowed}
+.ware .owned{font-weight:800;color:var(--teal);font-size:13px}
+.kitnow{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.kitnow span{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;background:#f3d6c8;color:#8d3a18}
+.kitnow span.good{background:#d6ece2;color:#2a5a4e}
+.restart{font-size:12.5px;color:#a99277;text-align:center}
+.restart button{font:inherit;font-size:12px;font-weight:800;background:transparent;color:#c9b08f;border:1px solid #5a4030;border-radius:999px;padding:4px 12px;cursor:pointer}
+.restart button[data-arm="1"]{background:var(--bad);color:var(--cream);border-color:var(--bad)}
+</style>
+<div id="view-shop" role="tabpanel" aria-labelledby="tabShop" hidden>
+  <div class="shophead"><h2>The Merchant</h2><span class="till" id="shopTill">£0 in the till</span><span class="sub">Green beans to roast, and bits to make the roaster less of a liability.</span></div>
+  <main class="shop">
+    <section class="card"><h2>Green beans</h2><p class="cap2">Buy a bean once and it's yours to roast forever.</p><div class="shopgrid" id="shopBeans"></div></section>
+    <section class="card"><h2>Kit</h2><p class="cap2">Your roaster came second-hand, with quirks. Each upgrade fixes one.</p><div class="kitnow" id="kitNow"></div><div class="shopgrid" id="shopKit"></div></section>
+    <p class="restart">Fancy a fresh start? A new game deals you new starter beans and resets the shelf, orders, money and kit. Your rosettes and the board stay. <button type="button" id="newGame">New game</button></p>
+  </main>
+</div>
+
 <div id="view-board" role="tabpanel" aria-labelledby="tabBoard" hidden>
 <main class="wrap">
   <aside class="card">
@@ -385,6 +425,7 @@ window.addEventListener('error',function(e){if(e.filename&&/\/data\//.test(e.fil
 </script>
 <script src="data/beans.js"></script>
 <script src="data/buyers.js"></script>
+<script src="data/upgrades.js"></script>
 <script src="engine.js"></script>
 <script>
 /* ===== Rosettes: shared by the roaster (which awards them) and the board (which hangs them) ===== */
@@ -394,7 +435,7 @@ const ROS=[
  {k:'clean',t:'Clean Cup',r:'A roast scoring 80 or more.',c:'#c4572b',c2:'#8d3a18'},
  {k:'fav',t:'Customer Favourite',r:'Delight the same buyer three times.',c:'#8a5bb0',c2:'#5e3a82'},
  {k:'rob',t:'Robusta Defender',r:'A beloved blend with robusta in it.',soon:'Arrives with the robusta lever.',c:'#6b4426',c2:'#44281a'},
- {k:'snob',t:'Single Origin Snob',r:'Roast every bean in the sample bags at least once.',c:'#4f8a3c',c2:'#33601f'},
+ {k:'snob',t:'Single Origin Snob',r:'Roast every bean the Merchant sells at least once.',c:'#4f8a3c',c2:'#33601f'},
  {k:'fail',t:'Spectacular Failure',r:'Score 10 or less with four or more flaws stamped on the card. Commit to the bit.',c:'#a63a2a',c2:'#701f14'},
  {k:'goblin',t:'Systems Goblin',r:'On one roast card, read every "where did this come from" note.',c:'#2f7fb5',c2:'#1d557c'}
 ];
@@ -434,7 +475,8 @@ const $=id=>document.getElementById(id);
  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
  const host=document.getElementById('dataNote');
  [['bean','beans',BEAN_CHECK,BEANS.length?'Everything else still works.':'There are no usable beans, so the roaster is closed until then.'],
-  ['buyer','buyers',BUYER_CHECK,BUYERS.length?'Everything else still works.':'There are no usable buyers, so the order book is closed until then. You can still roast.']].forEach(([what,file,chk,after])=>{
+  ['buyer','buyers',BUYER_CHECK,BUYERS.length?'Everything else still works.':'There are no usable buyers, so the order book is closed until then. You can still roast.'],
+  ['upgrades','upgrades',UPGRADE_CHECK,'Everything else still works.']].forEach(([what,file,chk,after])=>{
   const hard=chk.problems.slice(),soft=chk.warnings.slice();
   if(!hard.length&&!soft.length)return;
   if(hard.length)host.insertAdjacentHTML('beforeend','<div class="datanote"><b>The '+what+' file has a problem</b><ul>'+hard.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>The file is <code>roastery/data/'+file+'.js</code>. Fix it, save, refresh. '+after+'</div>');
@@ -442,7 +484,36 @@ const $=id=>document.getElementById(id);
  });
 })();
 if(!BEANS.length){document.querySelector('#view-roast main.game').style.display='none';document.querySelector('#view-roast section.log').style.display='none';window.roastBusy=()=>false;return;}
-let mode='idle', sel=BEANS[0], s=null, speed=6, muted=false, hist=[], lastRec=0, lastProfile=null, lastBeanForCard=null;
+/* ---------- what you own: beans and kit (a new game deals 3 random starter beans) ---------- */
+const OWN_KEY='roastery-owned-v1';
+function dealStarters(){
+ const pool=BEANS.filter(b=>b.starter);const pick=[];
+ const shuffled=pool.slice().sort(()=>Math.random()-0.5);
+ const easy=shuffled.find(b=>b.diff===1);if(easy)pick.push(easy.id); // always one forgiving bean, if there is one
+ shuffled.forEach(b=>{if(pick.length<3&&pick.indexOf(b.id)<0)pick.push(b.id);});
+ if(!pick.length&&BEANS.length)pick.push(BEANS[0].id); // nobody is marked starter: hand over the first bean
+ return pick;
+}
+function loadOwned(){let d=null;try{d=JSON.parse(localStorage.getItem(OWN_KEY)||'null')}catch(e){}
+ if(!d||typeof d!=='object')d={};if(!Array.isArray(d.beans))d.beans=[];if(!Array.isArray(d.upgrades))d.upgrades=[];
+ // beans missing from the file are kept in the save, just not shown; if none of yours exist any more, you get a fresh deal
+ if(!d.beans.some(id=>BEANS.some(b=>b.id===id)))d.beans=d.beans.concat(dealStarters());
+ return d;}
+let OWNED=loadOwned();
+const saveOwned=()=>{try{localStorage.setItem(OWN_KEY,JSON.stringify(OWNED))}catch(e){}};
+saveOwned();
+const myBeans=()=>BEANS.filter(b=>OWNED.beans.indexOf(b.id)>=0);
+let KIT=kitFor(OWNED.upgrades);
+const KNOB_WORDS={
+ wobble:['Flame',v=>v<=1?'steady':v<=1.3?'a bit wobbly':'wobbly'],
+ lag:['Burner',v=>v<=1?'quick':v<=1.25?'sluggish':'slow'],
+ probe:['Probe',v=>v<=0?'honest':v<=2?'slightly jittery':'jittery'],
+ cooling:['Cooling tray',v=>v<=0?'instant':v>=3?'fan-cooled':v>=1.5?'decent':'slow'],
+ stale:['Bags',v=>v<1?'valve bags':'paper bags']};
+const knobGood=(k,v)=>k==='wobble'?v<=1:k==='lag'?v<=1:k==='probe'?v<=0:k==='cooling'?(v<=0||v>=3):v<1;
+const KNOB_PHRASE={wobble:v=>KNOB_WORDS.wobble[1](v)+' flame',lag:v=>KNOB_WORDS.lag[1](v)+' burner',probe:v=>KNOB_WORDS.probe[1](v)+' probe',cooling:v=>v<=0?'instant cooling':v>=3?'fan-cooled tray':KNOB_WORDS.cooling[1](v)+' cooling tray',stale:v=>KNOB_WORDS.stale[1](v)};
+function kitLine(){return Object.keys(KNOB_PHRASE).map(k=>KNOB_PHRASE[k](KIT[k])).join(' · ');}
+let mode='idle', sel=myBeans()[0]||BEANS[0], s=null, speed=6, muted=false, hist=[], lastRec=0, lastProfile=null, lastBeanForCard=null;
 const heatEl=$('heat'), goBtn=$('go'), dropBtn=$('drop');
 
 /* ---------- colour of beans by temperature ---------- */
@@ -457,7 +528,7 @@ function rc(BT,j){j=j||0;let a=STOPS[0],b=STOPS[STOPS.length-1];
 /* ---------- bags ---------- */
 function drawBags(){
  const host=$('bags');host.innerHTML='';
- BEANS.forEach(b=>{
+ myBeans().forEach(b=>{
   const el=document.createElement('button');el.type='button';el.className='bag';el.setAttribute('role','radio');
   el.setAttribute('aria-checked',String(b===sel));el.disabled=(mode==='roasting');
   el.innerHTML='<b>'+b.name+'</b><span class="proc">'+b.proc+'</span><p>'+b.blurb+'</p><div class="diff">'+'●'.repeat(b.diff)+'○'.repeat(3-b.diff)+' temperament</div>';
@@ -594,24 +665,25 @@ let popAcc=0,bannerT=0;
 function showBanner(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');}
 function startRoast(){
  initAudio();if(ac&&ac.state==='suspended')ac.resume();
- s=newRoast(sel);s.heat=+heatEl.value;s.heatEff=s.heat;
+ s=newRoast(sel,KIT);s.heat=+heatEl.value;s.heatEff=s.heat;probeA=0;probeB=0;
  hist=[{t:0,BT:s.BT,ror:0}];lastRec=0;mode='roasting';
  goBtn.disabled=true;dropBtn.disabled=false;drawBags();startRumble();
  $('veil').classList.remove('on');
  lockBoard(true);
 }
-function lockBoard(on){const t=$('tabBoard');t.disabled=on;t.title=on?'Finish the roast first. The beans are watching.':'';
+function lockBoard(on){['tabBoard','tabShop'].forEach(id=>{const t=$(id);t.disabled=on;t.title=on?'Finish the roast first. The beans are watching.':'';});
  $('endDay').disabled=on;$('endDay').title=on?'Nobody goes home mid-batch.':'';drawShelf();drawOrders();}
 window.roastBusy=()=>mode==='roasting';
 function dropRoast(reason){
  if(mode!=='roasting')return;
  mode='done';stopRumble();dropBtn.disabled=true;goBtn.disabled=false;goBtn.textContent='Roast again';
+ coast(s);s.BT=s.dropBT; // beans keep roasting on the cooling tray until they're cool; then show the drop temperature again
  lastProfile=profile(s);lastBeanForCard=sel;
  lockBoard(false);
  saveLog(lastProfile,sel);shelve(lastProfile,sel,s);drawShelf();drawBags();
  const won=checkRosettes(lastProfile,sel,s);
  showResult(lastProfile,sel,reason,won,s,null);
- $('phase').textContent='Dropped at '+Math.round(s.BT)+'°C. Cooling tray.';
+ $('phase').textContent='Dropped at '+Math.round(s.dropBT)+'°C. '+(s.coastHot>=8?'The tray is slow: they kept roasting for '+Math.round(s.coastHot)+'s.':'Cooling tray.');
  $('warn').classList.remove('on');
 }
 goBtn.onclick=()=>{if(mode!=='roasting')startRoast();};
@@ -629,8 +701,9 @@ function fmt(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t
 
 function updateHud(){
  if(!s){$('rBT').innerHTML='–<span> °C</span>';return;}
- $('rBT').innerHTML=Math.round(s.BT)+'<span> °C</span>';
- $('rROR').innerHTML=(s.rorSm>=0?s.rorSm.toFixed(1):'0.0')+'<span> °C/min</span>';
+ const shownBT=mode==='roasting'?readBT():s.BT,shownROR=mode==='roasting'?readROR():s.rorSm;
+ $('rBT').innerHTML=Math.round(shownBT)+'<span> °C</span>';
+ $('rROR').innerHTML=(shownROR>=0?shownROR.toFixed(1):'0.0')+'<span> °C/min</span>';
  $('rT').textContent=fmt(s.t);
  $('rDev').innerHTML=s.fcAt===null?'–':fmt(s.devSec)+'<span> '+Math.round(100*s.devSec/s.t)+'%</span>';
  $('air').textContent='Drum air: '+Math.round(s.Tair)+'°C (the drum lags your slider)';
@@ -650,6 +723,13 @@ function updateHud(){
  renderChem(s);
 }
 
+/* ---------- the probe: honest or not ---------- */
+let probeA=0,probeB=0;
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v);};
+function probeStep(d){probeA+=-probeA*d/6+gauss()*Math.sqrt(2*d/6);probeB+=-probeB*d/2+gauss()*Math.sqrt(2*d/2);}
+const readBT=()=>s.BT+KIT.probe*0.7*probeA;
+const readROR=()=>s.rorSm+KIT.probe*0.6*probeB;
+
 /* ---------- main loop ---------- */
 let lastTs=0;
 function frame(ts){
@@ -657,8 +737,8 @@ function frame(ts){
  if(mode==='roasting'&&s){
   let rem=dt*speed;
   const hadFc=s.fcAt!==null,hadSc=s.scAt!==null;
-  while(rem>0){const d=Math.min(0.5,rem);step(s,d);rem-=d;
-   if(s.t-lastRec>=1){lastRec=s.t;hist.push({t:s.t,BT:s.BT,ror:Math.max(0,s.rorSm)});}}
+  while(rem>0){const d=Math.min(0.5,rem);step(s,d);rem-=d;probeStep(d);
+   if(s.t-lastRec>=1){lastRec=s.t;hist.push({t:s.t,BT:readBT(),ror:Math.max(0,readROR())});}}
   if(!hadFc&&s.fcAt!==null)showBanner('FIRST CRACK');
   if(!hadSc&&s.scAt!==null)showBanner('SECOND CRACK');
   // crack sounds
@@ -714,6 +794,7 @@ function hints(p,st){
  else if(p.flaws.cereal>=2.5||p.flaws.sour>=2.5)h.push('A little more time after first crack would round off the raw, sharp edge. Around 60 to 90 seconds is a good starting point.');
  if(p.flaws.ashy>=3||p.tags.smoke>=5)h.push('Deep into second crack. The sugars are charcoal now.');
  const clean3=Object.values(p.flaws).every(v=>v<3);
+ if(p.coastHot>=12)h.push('Your cooling tray is slow, so the beans kept roasting for about '+Math.round(p.coastHot)+' seconds after you dropped them. That is extra development you didn\'t ask for. Drop a touch earlier, or buy the tray fan.');
  if(clean3&&st.fcAt!==null&&p.DTR<0.10)h.push('Fruit-forward but quick: only '+Math.round(p.dev)+'s of development ('+Math.round(p.DTR*100)+'%). More time after first crack builds sweetness and body, but costs some florals. That trade is the whole game.');
  if(clean3&&p.DTR>0.26)h.push('Long development: sweet and round, but most of the delicate fruit and florals are gone. Fine if that was the plan.');
  if(!h.length&&clean3&&p.score>=78){
@@ -834,7 +915,7 @@ let SHELF=loadShelf();
 const saveShelf=()=>{try{localStorage.setItem(SHELF_KEY,JSON.stringify(SHELF))}catch(e){}};
 function hydrate(x){return Object.assign({},x.s,{bean:BEANS.find(b=>b.id===x.beanId)});}
 function shelve(p,b,st){
- const snap=Object.assign({},st);delete snap.bean;snap.events=[];
+ const snap=Object.assign({},st);delete snap.bean;snap.events=[];snap.bagStale=KIT.stale;
  const top=Object.entries(p.tags).filter(([k,v])=>v>=3).sort((a,c)=>c[1]-a[1]).slice(0,2).map(([k])=>PHR[k][0]);
  SHELF.batches.unshift({id:'b'+Date.now().toString(36)+Math.floor(Math.random()*1e4),beanId:b.id,roastDay:SHELF.day,s:snap,col:rc(p.dropBT,0),level:p.level,score:p.score,top:top});
  if(SHELF.batches.length>SHELF_MAX){SHELF.batches=SHELF.batches.slice(0,SHELF_MAX);shelfMsg('Shelf full. The oldest bag went to the staff kitchen.');}
@@ -903,7 +984,7 @@ const esc2=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,
 const repDots=n=>{const v=Math.max(0,Math.min(10,n));return '●'.repeat(Math.round(v/2))+'○'.repeat(5-Math.round(v/2));};
 function drawOrders(){
  const sec=$('orders');sec.hidden=!BUYERS.length;if(!BUYERS.length)return;
- $('till').textContent='£'+TRADE.wallet+' in the till';
+ $('till').textContent='£'+TRADE.wallet+' in the till';if($('shopTill'))$('shopTill').textContent='£'+TRADE.wallet+' in the till';
  $('news').innerHTML=TRADE.news.map(n=>'<p><b>'+esc2(n.who)+'</b> '+esc2(n.text)+(n.q?' <q>'+esc2(n.q)+'</q>':'')+'</p>').join('');
  const live=TRADE.orders.filter(o=>buyerOf(o)&&briefOf(o));
  const busy=mode==='roasting'?' disabled title="Hands on the roaster. Orders can wait."':'';
@@ -956,6 +1037,45 @@ function deliver(o,x){
  $('dealDone').onclick=()=>$('veil').classList.remove('on');
  drawShelf();drawOrders();
 }
+/* ---------- the merchant: buy beans and kit with what's in the till ---------- */
+function beanTraits(b){
+ const t=[];if(b.floral>=0.4)t.push('florals');if(b.acid>=0.75)t.push('bright acidity');
+ const fr=Object.entries(b.fruit).sort((a,c)=>c[1]-a[1])[0];if(b.ester>=0.4)t.push({berry:'berries',stone:'stone fruit',tropical:'tropical fruit'}[fr[0]]);
+ if(b.ferm>=0.3)t.push('boozy ferment');if(b.sugar>=0.8)t.push('lots of sugar');
+ const mm=Object.entries(b.mail).sort((a,c)=>c[1]-a[1])[0];if(b.amino>=0.6)t.push({nutty:'nuttiness',choc:'chocolate',spice:'spice'}[mm[0]]);
+ if(b.lipid>=0.6)t.push('heavy body');if(b.acid<=0.35)t.push('low acid');
+ return t.slice(0,4);
+}
+function armBuy(btn,label,go){
+ if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent=label;setTimeout(()=>{if(btn.isConnected&&btn.dataset.arm==='1'){btn.dataset.arm='0';drawShop();}},3000);return;}
+ go();
+}
+function drawShop(){
+ const till=TRADE.wallet;$('shopTill').textContent='£'+till+' in the till';
+ $('shopBeans').innerHTML=BEANS.map(b=>{const own=OWNED.beans.indexOf(b.id)>=0;const tr=beanTraits(b);
+  return '<div class="ware'+(own?' own':'')+'"><div><b>'+esc2(b.name)+'</b> <span class="proc">'+esc2(b.proc)+'</span></div><p>'+esc2(b.blurb)+'</p>'+
+   (tr.length?'<div class="traits">Brings: '+tr.join(', ')+'</div>':'')+'<div class="diff">'+'●'.repeat(b.diff)+'○'.repeat(3-b.diff)+' temperament</div>'+
+   '<div class="buy">'+(own?'<span class="owned">✓ In your sample bags</span>':till>=b.price?'<button type="button" data-buybean="'+b.id+'">Buy for £'+b.price+'</button>':'<button type="button" disabled>£'+b.price+' (need £'+(b.price-till)+' more)</button>')+'</div></div>';}).join('');
+ $('kitNow').innerHTML=Object.keys(KNOB_WORDS).map(k=>'<span class="'+(knobGood(k,KIT[k])?'good':'')+'">'+KNOB_WORDS[k][0]+': '+KNOB_WORDS[k][1](KIT[k])+'</span>').join('');
+ $('shopKit').innerHTML=UPGRADES.length?UPGRADES.map(u=>{const own=OWNED.upgrades.indexOf(u.id)>=0;
+  const fx=Object.keys(u.effect).filter(k=>KNOB_WORDS[k]).map(k=>KNOB_WORDS[k][0]+': '+KNOB_WORDS[k][1](STARTER_KIT[k])+' → '+KNOB_WORDS[k][1](u.effect[k])).join('<br>');
+  return '<div class="ware'+(own?' own':'')+'"><b>'+esc2(u.name)+'</b><p>'+esc2(u.blurb)+'</p><div class="fx">'+fx+'</div>'+
+   '<div class="buy">'+(own?'<span class="owned">✓ Fitted</span>':till>=u.price?'<button type="button" data-buykit="'+u.id+'">Buy for £'+u.price+'</button>':'<button type="button" disabled>£'+u.price+' (need £'+(u.price-till)+' more)</button>')+'</div></div>';}).join('')
+  :'<p class="cap2">Nothing in stock. (The upgrades file is empty or has a problem.)</p>';
+}
+$('shopBeans').addEventListener('click',e=>{const btn=e.target.closest('[data-buybean]');if(!btn)return;const b=BEANS.find(x=>x.id===btn.dataset.buybean);if(!b)return;
+ armBuy(btn,'Sure? £'+b.price,()=>{if(TRADE.wallet<b.price)return;TRADE.wallet-=b.price;OWNED.beans.push(b.id);saveTrade();saveOwned();
+  drawShop();drawBags();drawOrders();shopToast(b.name+' is in your sample bags now.');});});
+$('shopKit').addEventListener('click',e=>{const btn=e.target.closest('[data-buykit]');if(!btn)return;const u=UPGRADES.find(x=>x.id===btn.dataset.buykit);if(!u)return;
+ armBuy(btn,'Sure? £'+u.price,()=>{if(TRADE.wallet<u.price)return;TRADE.wallet-=u.price;OWNED.upgrades.push(u.id);saveTrade();saveOwned();
+  KIT=kitFor(OWNED.upgrades);$('kitLine').textContent='Your kit: '+kitLine();drawShop();drawOrders();shopToast(u.name+': fitted.');});});
+$('newGame').onclick=function(){
+ if(this.dataset.arm!=='1'){this.dataset.arm='1';this.textContent='Really start over?';setTimeout(()=>{this.dataset.arm='0';this.textContent='New game';},3000);return;}
+ ['roastery-owned-v1','roastery-trade-v1','roastery-shelf-v1','roastery-log-v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+ location.hash='';location.reload();
+};
+function shopToast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(shopToast.t);shopToast.t=setTimeout(()=>t.classList.remove('on'),2400);}
+window.Merchant={shown:drawShop};
 const DAYQ=['The shelf smells like a promise.','Somewhere, a bag is quietly degassing.','The beans have been thinking about things.','Overnight, the CO2 made a run for it.','A new day. The roaster is warm already.','The bags exhale. You exhale.'];
 $('endDay').onclick=()=>{
  if(mode==='roasting'){shelfMsg('Finish the roast first. Nobody goes home mid-batch.');return;}
@@ -964,7 +1084,7 @@ $('endDay').onclick=()=>{
 };
 
 /* ---------- boot ---------- */
-buildChem();drawBags();renderChem(newRoast(sel));drawShelf();tradeBoot();drawOrders();resize();heatEl.oninput();
+buildChem();drawBags();renderChem(newRoast(sel));drawShelf();tradeBoot();drawOrders();$('kitLine').textContent='Your kit: '+kitLine();resize();heatEl.oninput();
 requestAnimationFrame(frame);
 })();
 </script>
@@ -1213,21 +1333,20 @@ window.RoastBoard={
 <script>
 /* ===== Rooms: Roaster and Board tabs ===== */
 (function(){
-const tR=document.getElementById('tabRoast'),tB=document.getElementById('tabBoard');
-const vR=document.getElementById('view-roast'),vB=document.getElementById('view-board');
+const $$=id=>document.getElementById(id);
+const ROOMS={roast:['tabRoast','view-roast'],shop:['tabShop','view-shop'],board:['tabBoard','view-board']};
 function go(which){
- if(which==='board'&&window.roastBusy&&window.roastBusy())return;
- const b=which==='board';
- vR.hidden=b;vB.hidden=!b;
- tR.setAttribute('aria-selected',String(!b));tB.setAttribute('aria-selected',String(b));
- document.getElementById('roastTools').hidden=b;document.getElementById('boardTools').hidden=!b;
- try{history.replaceState(null,'',b?'#board':location.pathname+location.search);}catch(e){}
- if(b){tB.classList.remove('new');window.RoastBoard.shown();}
+ if(which!=='roast'&&window.roastBusy&&window.roastBusy())return;
+ for(const k in ROOMS){$$(ROOMS[k][1]).hidden=k!==which;$$(ROOMS[k][0]).setAttribute('aria-selected',String(k===which));}
+ $$('roastTools').hidden=which!=='roast';$$('boardTools').hidden=which!=='board';
+ try{history.replaceState(null,'',which==='roast'?location.pathname+location.search:'#'+which);}catch(e){}
+ if(which==='board'){$$('tabBoard').classList.remove('new');window.RoastBoard.shown();}
+ else if(which==='shop'){if(window.Merchant)window.Merchant.shown();}
  else window.dispatchEvent(new Event('resize'));
 }
-tR.onclick=()=>go('roast');tB.onclick=()=>go('board');
-if(Rosettes.fresh().length)tB.classList.add('new');
-if(location.hash==='#board')go('board');
+for(const k in ROOMS)$$(ROOMS[k][0]).onclick=()=>go(k);
+if(Rosettes.fresh().length)$$('tabBoard').classList.add('new');
+if(location.hash==='#board')go('board');else if(location.hash==='#shop')go('shop');
 })();
 </script>
 </body>

@@ -1,8 +1,13 @@
 // Can every buyer brief actually be satisfied by a real roast? Tries many simple roasts on every bean,
 // tastes each one in its best-rest window, and reports the best verdict per brief and the roast that got it.
-// Run: node tools/test-buyers.js
+// Run: node tools/test-buyers.js            (classic kit)
+//      node tools/test-buyers.js starter    (the second-hand roaster a new game starts with)
+//      node tools/test-buyers.js full       (every upgrade bought)
 const E=require('../roastery/engine.js');
-function roast(bean,h1,h2,dropDev){const s=E.newRoast(bean);while(s.t<1500){s.heat=s.BT<150?h1:h2;E.step(s,0.5);if(s.fcAt!==null&&s.devSec>=dropDev)break;if(s.BT>250)break;}return s;}
+const which=process.argv[2]||'classic';
+const KIT={classic:E.CLASSIC_KIT,starter:E.STARTER_KIT,full:E.FULL_KIT}[which];
+console.log('kit:',which);
+function roast(bean,h1,h2,dropDev){const s=E.newRoast(bean,KIT);s.bagStale=KIT.stale;while(s.t<1500){s.heat=s.BT<150?h1:h2;E.step(s,0.5);if(s.fcAt!==null&&s.devSec>=dropDev)break;if(s.BT>250)break;}return E.coast(s);}
 const RANK={delighted:3,happy:2,meh:1,refused:0};
 const roasts=[];
 for(const bean of E.BEANS)for(const h1 of [60,66,72])for(const h2 of [56,60,64,68,72,76])for(const dev of [30,60,90,120,180,240]){

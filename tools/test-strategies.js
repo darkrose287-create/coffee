@@ -1,5 +1,12 @@
+// Balance check: simple heat strategies on every bean.
+// Run: node tools/test-strategies.js            (classic kit: the reference the balance notes use)
+//      node tools/test-strategies.js starter    (the second-hand roaster a new game starts with)
+//      node tools/test-strategies.js full       (every upgrade bought)
 const E=require('../roastery/engine.js');
-function run(bean,strat,dropDev){const s=E.newRoast(bean);let g=0;while(s.t<1500){s.heat=strat(s);E.step(s,0.5);if(s.fcAt!==null&&s.devSec>=dropDev)break;if(s.BT>250)break;}return s;}
+const which=process.argv[2]||'classic';
+const KIT={classic:E.CLASSIC_KIT,starter:E.STARTER_KIT,full:E.FULL_KIT}[which];
+console.log('kit:',which,JSON.stringify(KIT));
+function run(bean,strat,dropDev){const s=E.newRoast(bean,KIT);while(s.t<1500){s.heat=strat(s);E.step(s,0.5);if(s.fcAt!==null&&s.devSec>=dropDev)break;if(s.BT>250)break;}return E.coast(s);}
 const strats={
  steady66:s=>66, steady62:s=>62, hot85:s=>85, cold48:s=>48,
  good:s=>s.BT<150?72:(s.fcAt===null?62:56),

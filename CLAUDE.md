@@ -10,11 +10,11 @@ Jess's coffee roastery sim, designed with Nox and built with Claude. Think Brewm
 - Save a copy before big refactors (git is fine: `git init` and commit often).
 
 ## What is here
-- `roastery/index.html` is the whole game: two tabs, **Roaster** and **Board** (rosettes, magnets, letters, notes on cork/fridge/chalk). `roastery/engine.js` is the flavour engine (pure logic, no UI). Open `index.html` in a browser, no build step. `#board` in the URL opens the Board tab.
-- `roastery/data/` holds the **game data, separate from the logic**, so Jess can edit it without touching code. `data/beans.js` is the bean list, `data/buyers.js` the buyers and their briefs. Each data file is a JSON list behind one wrapper line (`ROASTERY_DATA.beans = [ ... ];`). Jess chose that over a bare `.json` so the game still opens by double-click (browsers block reading `.json` files from `file://`). Keep the inside strict JSON. The engine checks every entry (`checkBeans()` / `BEAN_SPEC` in `engine.js`). A broken bean is skipped and reported on a note at the top of the roaster; it is never guessed at. Shelf batches of a missing bean are kept but hidden, never deleted. `node tools/check-data.js` gives plain-English problems with line numbers. **Future data (customers/buyers, blends, events) follows the same pattern**: `data/<thing>.js` + a spec + a check + a line in `check-data.js`.
+- `roastery/index.html` is the whole game: three tabs, **Roaster**, **Merchant** (buy beans and kit) and **Board** (rosettes, magnets, letters, notes on cork/fridge/chalk). `roastery/engine.js` is the flavour engine (pure logic, no UI). Open `index.html` in a browser, no build step. `#board` / `#shop` in the URL open those tabs.
+- `roastery/data/` holds the **game data, separate from the logic**, so Jess can edit it without touching code. `data/beans.js` is the bean list (with price and starter flag), `data/buyers.js` the buyers and their briefs, `data/upgrades.js` the kit upgrades. Each data file is a JSON list behind one wrapper line (`ROASTERY_DATA.beans = [ ... ];`). Jess chose that over a bare `.json` so the game still opens by double-click (browsers block reading `.json` files from `file://`). Keep the inside strict JSON. The engine checks every entry (`checkBeans()` / `BEAN_SPEC` in `engine.js`). A broken bean is skipped and reported on a note at the top of the roaster; it is never guessed at. Shelf batches of a missing bean are kept but hidden, never deleted. `node tools/check-data.js` gives plain-English problems with line numbers. **Future data (customers/buyers, blends, events) follows the same pattern**: `data/<thing>.js` + a spec + a check + a line in `check-data.js`.
 - `board/index.html` is only a signpost that redirects to the Board tab (the board used to be its own page).
-- Storage (localStorage): `roastery-log-v1` (recent roast history, used for Dialed In), `roastery-shelf-v1` (today's day number and the batches resting on the shelf, each with a snapshot of its roast state), `roastery-trade-v1` (wallet, open orders, reputation and delight counts per buyer, yesterday's news), `roastery-rosettes-v1` (won rosettes, beans roasted, not-yet-seen wins), `roastery-board-v1` (board layout).
-- `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js`, `node tools/search-best.js`, `node tools/test-resting.js` (cup score by days on the shelf), `node tools/test-buyers.js` (can every buyer brief be met by a real roast?) and `node tools/check-data.js` (checks the data files).
+- Storage (localStorage): `roastery-log-v1` (recent roast history, used for Dialed In), `roastery-shelf-v1` (today's day number and the batches resting on the shelf, each with a snapshot of its roast state), `roastery-owned-v1` (beans and upgrades you own), `roastery-trade-v1` (wallet, open orders, reputation and delight counts per buyer, yesterday's news), `roastery-rosettes-v1` (won rosettes, beans roasted, not-yet-seen wins), `roastery-board-v1` (board layout).
+- `tools/` has Node scripts that run the engine headless to check balance: `node tools/test-strategies.js [classic|starter|full]`, `node tools/search-best.js`, `node tools/test-resting.js` (cup score by days on the shelf), `node tools/test-buyers.js [classic|starter|full]` (can every buyer brief be met by a real roast?) and `node tools/check-data.js` (checks the data files).
 - Both pages were first published as claude.ai artifacts (roaster and board), so they must stay **self-contained HTML**: no frameworks, no build, no external images. Google Fonts (Fraunces, Nunito) are the only outside dependency.
 
 ## The flavour engine (the heart of the game)
@@ -45,18 +45,25 @@ Data in `data/buyers.js` (checked by `checkBuyers()`); judging in `judge(buyer, 
 - Game side: the Order book sits above the Shelf. Orders arrive as days end (always at least 2 open, up to 4; buyers who like you order more often), expire after their patience runs out ("gave up waiting" news with their quote). Sending a bag uses it up. Customer Favourite rosette: delight the same buyer three times. Orders of a buyer missing from the file are kept, hidden.
 - `node tools/test-buyers.js` roasts 432 variations across all beans and checks every brief can be made at least happy. Run it after editing buyers or the engine.
 
-## Beans in v0 (edit them in `roastery/data/beans.js`)
-Colombia Huila (washed, forgiving), Ethiopia Guji (natural, fast heating, scorches), Brazil Cerrado (dense, sweet, low acid), Colombia Anaerobic (high ferment and tropical, funk risk). A new process or origin should be a new entry in `data/beans.js`, not new rules.
+## The Merchant, owned beans and the kit (v0.5)
+- **Beans:** a new game deals 3 random beans from those with `"starter": true`, always including one diff-1 bean if there is one. Everything else is bought once at the Merchant for its `price` and is yours forever. The roaster's sample bags only show owned beans. Starter deals shape which briefs you can meet (e.g. florals need Costa Rica, Kenya, Ethiopia, Anaerobic or Gesha), which is the reason to buy.
+- **Kit** (engine knobs, `KIT_KNOBS` in `engine.js`): `wobble` (gas wobble multiplier), `lag` (drum response time multiplier), `probe` (readout noise in C, display only: HUD and graph jitter, the beans don't care), `cooling` (tray cooling in C/s: after the drop the beans keep reacting via `chem()` in `coast()` until below 150 C; 0 = instant), `stale` (shelf oxidation multiplier, stored per bag as `bagStale` when it's bagged).
+- `STARTER_KIT` = wobble 1.6, lag 1.5, probe 4, cooling 0.6, stale 1. Upgrades in `data/upgrades.js` replace values: probe → 0 (£40), valve bags stale 0.65 (£50), regulator wobble 1.0 (£70), tray fan cooling 4 (£90), burner lag 1.0 (£120). `kitFor(ownedIds)` builds your kit; `FULL_KIT` = all bought. `CLASSIC_KIT` (instant cooling, no noise) reproduces the pre-kit game and is the default for the balance tools.
+- The starter kit is harder for a human (slow corrections, drift, a lying probe, ~20 s of hidden tray development) but not for a bot holding the slider still: steady 6.6 still lands 72 to 82 on every kit, and every buyer brief is still reachable on the starter kit. The card explains the slow tray ("kept roasting for about 22 seconds").
+- **New game** (Merchant footer) clears owned, trade, shelf and log; rosettes and the board are kept.
+
+## Beans (edit them in `roastery/data/beans.js`)
+Starters (random 3): Colombia Huila (washed, forgiving), Brazil Cerrado (dense, sweet, low acid), Guatemala Huehuetenango (chocolate, sturdy), Costa Rica Tarrazu (honey process, lots of sugar), Kenya Nyeri (blackcurrant, very bright). Buy-only: Ethiopia Guji (natural, fast heating, scorches), Colombia Anaerobic (high ferment and tropical, funk risk), Sumatra Mandheling (wet-hulled, earthy, heavy, low acid), Panama Gesha (floral, £150, fussy). A new process or origin should be a new entry in `data/beans.js`, not new rules.
 
 ## Balance reference (keep when tuning)
-Steady heat 6.6 on any bean should give a clean light roast, roughly 70 to 82. Heat 4.8 for the whole roast should never crack and should be a disaster. Heat 8.5 from the start should scorch. Hard beans scorch at lower drum temperatures and stall sooner than easy beans. Re-run `tools/test-strategies.js` after any engine change.
+Steady heat 6.6 on any bean, on any kit, should give a clean light roast, roughly 70 to 82. Heat 4.8 for the whole roast should never crack and should be a disaster. Heat 8.5 from the start should scorch. Hard beans scorch at lower drum temperatures and stall sooner than easy beans. Re-run `tools/test-strategies.js` after any engine change.
 
 ## Rosettes (won in the Roaster, hung on the Board)
 Checked in `checkRosettes()` after every drop; Systems Goblin is checked as you hover notes on the card. Rules are first drafts, easy to tune.
 - First Crack: any roast that reaches first crack.
 - Clean Cup: score 80+.
 - Dialed In: the last three roasts were the same bean, all 78+ (75 was too easy: the default slider gives 76).
-- Single Origin Snob: every bean in the sample bags roasted at least once.
+- Single Origin Snob: every bean the Merchant sells roasted at least once (so you have to buy them all).
 - Spectacular Failure: score 10 or less with 4+ flaw stamps (a long cold roast at heat ~4.8 does it).
 - Systems Goblin: hover or tap every "where did this come from" note on one roast card.
 - Customer Favourite: delight the same buyer three times.
@@ -67,7 +74,7 @@ The Board tab is disabled mid-roast. A new win puts a dot on the Board tab and a
 1. ~~Merge the board into the roaster as a tab~~ Done (v0.2). Next: real rules for Customer Favourite and Robusta Defender once buyers and blends exist; Dialed In could move to "nail a buyer's brief".
 2. ~~Degassing and staleness~~ Done (v0.3): shelf, days, cupping at any age. Orders are now filled from shelf batches (v0.4).
 3. Airflow slider; robusta yes/no blend lever; blends (1 to 3 roasted batches with percentages).
-4. ~~Buyers~~ Done (v0.4): four buyers, briefs, order book, wallet, reputation. Ideas next: spending the money (new green beans to buy, equipment), reputation changing prices, buyers that remember a blend they loved.
+4. ~~Buyers~~ Done (v0.4): four buyers, briefs, order book, wallet, reputation. Spending the money: done in v0.5 (Merchant). Ideas next: reputation changing prices, buyers that remember a blend they loved, green beans costing something per batch.
 5. Magazine (reviews with scores, sometimes misunderstanding your intent), discontinued-blend events ("I've been buying Morning Mist for five years, what happened?"), supplier relationships and harvest events, label designer with tasting-note generator, farm DLC.
 6. Bigger idea parked for later: a "weirder" version that would need a real engine. This 2D clicky version is the test bed.
 

@@ -10,7 +10,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
    The browser loads that file before this one. Node tools read it straight off disk.
    Every bean is checked; a broken one is skipped and the problem is reported, never silently guessed at. */
 const BEAN_SPEC={
- id:'text',name:'text',proc:'text',blurb:'text',diff:[1,3],density:[0,1],fcTemp:[185,205],
+ id:'text',name:'text',proc:'text',blurb:'text',price:[0,1000],starter:'yesno',diff:[1,3],density:[0,1],fcTemp:[185,205],
  sugar:[0,1],acid:[0,1],ester:[0,1],floral:[0,1],amino:[0,1],lipid:[0,1],ferm:[0,1],citrusW:[0,1],
  fruit:{berry:[0,1],stone:[0,1],tropical:[0,1]},mail:{nutty:[0,1],choc:[0,1],spice:[0,1]}};
 function checkBeans(list){
@@ -22,6 +22,7 @@ function checkBeans(list){
   if(!b||typeof b!=='object'||Array.isArray(b)){problems.push(who+': is not a { ... } block.');return;}
   const field=(spec,val,label)=>{
    if(spec==='text'){if(typeof val!=='string'||!val.trim())bad.push(label+' should be some words in "quotes"');return;}
+   if(spec==='yesno'){if(typeof val!=='boolean')bad.push(label+' should be true or false (no quotes)');return;}
    if(Array.isArray(spec)){if(typeof val!=='number'||!isFinite(val))bad.push(label+' should be a number'+(typeof val==='string'?' (no quotes round numbers)':''));
     else if(val<spec[0]||val>spec[1])bad.push(label+' is '+val+', should be between '+spec[0]+' and '+spec[1]);return;}
    if(!val||typeof val!=='object'){bad.push(label+' should be a { ... } group');return;}
@@ -57,13 +58,26 @@ function dataList(name){
 const BEAN_CHECK=checkBeans(dataList('beans'));
 const BEANS=BEAN_CHECK.ok;
 
-function newRoast(bean){
- return {bean,t:0,BT:90,Tair:215,heat:62,heatEff:62,drift:0,driftV:0,
+/* ===== THE KIT: how good your roaster is =====
+   wobble   how much the gas pressure breathes in and out (multiplies the wobble)
+   lag      how slowly the drum follows the heat slider (multiplies the drum's response time)
+   probe    how noisy the temperature readout is, in C (0 = honest). Only the display is noisy; the beans don't care.
+   cooling  how fast the cooling tray takes heat out after you drop, in C per second. Until the beans are
+            below about 150 C they keep roasting on the tray. 0 means instant (a reference for the balance tools only).
+   stale    how fast bagged coffee goes stale (multiplies oxidation on the shelf)
+   STARTER_KIT is the second-hand roaster everyone starts with. Upgrades (data/upgrades.js) replace values.
+   CLASSIC_KIT reproduces the game before kit existed; the balance tools use it unless told otherwise. */
+const KIT_KNOBS={wobble:[0.3,3],lag:[0.5,3],probe:[0,10],cooling:[0,20],stale:[0.3,2]};
+const STARTER_KIT={wobble:1.6,lag:1.5,probe:4,cooling:0.6,stale:1};
+const CLASSIC_KIT={wobble:1,lag:1,probe:0,cooling:0,stale:1};
+function newRoast(bean,kit){
+ kit=kit||CLASSIC_KIT;
+ return {bean,kit,t:0,BT:90,Tair:215,heat:62,heatEff:62,drift:0,driftV:0,
   sugar:bean.sugar,acid:bean.acid,ester:bean.ester,floral:bean.floral,amino:bean.amino,ferm:bean.ferm,
   C:0,M:0,B:0,S:0,bake:0,scorch:0,maxBT:90,
   fcAt:null,scAt:null,devSec:0,fcT:bean.fcTemp+rnd(-1.5,1.5),scT:224+rnd(-2,2),
   ror:0,rorSm:0,events:[],
-  amp:0.7+0.3*bean.diff,                 // gas wobble grows with temperament
+  amp:(0.7+0.3*bean.diff)*kit.wobble,   // gas wobble grows with temperament, and with a cheap regulator
   scorchT:215+30*bean.density,           // drum air above this scorches wet beans
   bakeT:2.6+1.0*bean.diff};                // hard beans need more momentum
 }
@@ -75,7 +89,7 @@ function step(s,dt){
  s.drift=clamp(s.drift+s.driftV*dt,-12*s.amp,12*s.amp);
  s.heatEff+=(s.heat-s.heatEff)*(1-Math.exp(-dt/6));
  const target=33+s.heatEff*3.0+s.drift;
- s.Tair+=(target-s.Tair)*(1-Math.exp(-dt/18));
+ s.Tair+=(target-s.Tair)*(1-Math.exp(-dt/(18*(s.kit?s.kit.lag:1))));
  // bean temperature: Newtonian, with moisture and first-crack endotherm
  const k=0.0025*(1.45-0.55*b.density);
  const dryF=0.82+0.18*smooth(110,165,BT);
@@ -88,7 +102,13 @@ function step(s,dt){
  if(s.fcAt===null&&T>=s.fcT){s.fcAt=s.t;s.events.push({k:'fc',t:s.t,BT:T});}
  if(s.fcAt!==null&&s.scAt===null&&T>=s.scT){s.scAt=s.t;s.events.push({k:'sc',t:s.t,BT:T});}
  if(s.fcAt!==null)s.devSec=s.t-s.fcAt;
- // --- chemistry ---
+ chem(s,dt);
+ if(T<145&&s.Tair>s.scorchT)s.scorch+=clamp((s.Tair-s.scorchT)/50)*0.014*(1.6-b.density)*dt;
+ if(T>150&&s.rorSm<s.bakeT)s.bake+=0.012*clamp((s.bakeT-s.rorSm)/s.bakeT)*dt;
+}
+// The reactions themselves: they only care about bean temperature, so they keep going on the cooling tray.
+function chem(s,dt){
+ const T=s.BT;
  const wM=smooth(140,165,T)*(1-smooth(205,225,T));
  const dM=0.0016*wM*(0.5+s.amino)*dt; s.M+=dM; s.amino=Math.max(0,s.amino-dM*0.5); s.sugar=Math.max(0,s.sugar-dM*0.15);
  const wC=smooth(170,185,T)*(1-smooth(215,235,T));
@@ -100,8 +120,14 @@ function step(s,dt){
  s.floral*=1-(0.0065*smooth(170,215,T)+0.0004*smooth(140,200,T))*dt;
  s.ferm*=1-0.003*smooth(190,230,T)*dt;
  s.S+=0.008*smooth(218,245,T)*dt;
- if(T<145&&s.Tair>s.scorchT)s.scorch+=clamp((s.Tair-s.scorchT)/50)*0.014*(1.6-b.density)*dt;
- if(T>150&&s.rorSm<s.bakeT)s.bake+=0.012*clamp((s.bakeT-s.rorSm)/s.bakeT)*dt;
+}
+// After the drop: beans cool on the tray, and keep roasting until they're cool enough. A slow tray = extra development.
+function coast(s){
+ const c=s.kit?s.kit.cooling:0;s.dropBT=s.BT;s.coastHot=0;
+ if(!(c>0))return s;
+ const dt=0.5;let n=0;
+ while(s.BT>150&&n<2000){s.BT-=c*dt;if(s.BT>=185)s.coastHot+=dt;chem(s,dt);n++;}
+ return s;
 }
 
 const TAGS={
@@ -116,7 +142,7 @@ const FLAWS={grassy:'grassy',cereal:'cereal',sour:'sour',baked:'baked',scorched:
    Darker roasts are more cracked and oilier: they degas faster AND stale sooner. Nothing here is per-bean. */
 function rest(s,days){
  const R=clamp((s.maxBT-190)/50);
- const tauG=3.2-1.6*R,k=0.06+0.06*R;      // gas half-life-ish (days), oxidation per unshielded day
+ const tauG=3.2-1.6*R,k=(0.06+0.06*R)*(s.bagStale||1);      // gas half-life-ish (days), oxidation per unshielded day
  let ox=0;for(let d=1;d<=days;d++)ox+=(1-Math.exp(-d/tauG))*k;
  const gas=Math.exp(-days/tauG);
  return{days:days,gas:gas,ox:ox,gasEx:clamp((gas-0.25)/0.75),staleEx:clamp((ox-0.7)/1.2,0,1.2)};
@@ -211,7 +237,7 @@ function profile(s,age){
  score-=crimePenalty;
  score=clamp(Math.round(score),5,96);
  const ret={floral:b.floral?s.floral/b.floral:0,ester:b.ester?s.ester/b.ester:0,acid:b.acid?s.acid/b.acid:0,ferm:b.ferm?s.ferm/b.ferm:0,sugar:b.sugar?s.sugar/b.sugar:0};
- return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.BT};
+ return{age:aged?age:null,rest:aged,window:restWindow(s),maxBT:s.maxBT,ret,crimes,crimePenalty,tags,flaws,bars,score,R,level:levelName(BT,s.fcAt!==null),DTR:s.t>0?dev/s.t:0,dev,total:s.t,dropBT:s.dropBT!=null?s.dropBT:s.BT,coastHot:s.coastHot||0};
 }
 
 /* ===== BUYERS come from data/buyers.js =====
@@ -296,4 +322,34 @@ function judge(buyer,brief,p){
  return{verdict:verdict,checks:checks,pay:Math.round(buyer.pays*PAY[verdict]),rep:REP[verdict],ratio:ratio};
 }
 
-if(typeof module!=='undefined')module.exports={BEANS,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};
+/* ===== UPGRADES come from data/upgrades.js: each one sets some kit knobs ===== */
+function checkUpgrades(list){
+ const ok=[],problems=[],warnings=[],ids={};
+ if(!Array.isArray(list)){problems.push('The browser could not read the upgrades file at all. Most likely a missing comma, bracket or quote somewhere. The checker (node tools/check-data.js) finds the exact line.');return{ok,problems,warnings};}
+ list.forEach((u,i)=>{
+  const who='Upgrade '+(i+1)+(u&&typeof u.name==='string'?' ('+u.name+')':'');const bad=[];
+  if(!u||typeof u!=='object'||Array.isArray(u)){problems.push(who+': is not a { ... } block.');return;}
+  ['id','name','blurb'].forEach(k=>{if(typeof u[k]!=='string'||!u[k].trim())bad.push(k+' should be some words in "quotes"');});
+  if(typeof u.price!=='number'||!(u.price>=0&&u.price<=10000))bad.push('price should be a number from 0 up'+(typeof u.price==='string'?' (no quotes round numbers)':''));
+  if(!u.effect||typeof u.effect!=='object'||!Object.keys(u.effect).length)bad.push('effect should be a { ... } group with at least one of: '+Object.keys(KIT_KNOBS).join(', '));
+  else for(const k in u.effect){const r=KIT_KNOBS[k],v=u.effect[k];
+   if(!r)bad.push('effect has "'+k+'", which isn\'t a kit setting ('+Object.keys(KIT_KNOBS).join(', ')+')');
+   else if(typeof v!=='number'||!isFinite(v))bad.push('effect.'+k+' should be a number');
+   else if(v<r[0]||v>r[1])bad.push('effect.'+k+' is '+v+', should be between '+r[0]+' and '+r[1]);}
+  for(const k in u)if(['id','name','blurb','price','effect'].indexOf(k)<0)warnings.push(who+': has "'+k+'", which the game doesn\'t use. Typo?');
+  if(typeof u.id==='string'){if(ids[u.id])bad.push('id "'+u.id+'" is already used by '+ids[u.id]);else ids[u.id]=u.name||('upgrade '+(i+1));}
+  if(bad.length)problems.push(who+': '+bad.join('; ')+'. Skipped this upgrade.');else ok.push(u);
+ });
+ return{ok,problems,warnings};
+}
+let UPGRADE_CHECK;try{UPGRADE_CHECK=checkUpgrades(dataList('upgrades'));}catch(e){if(!IN_NODE)throw e;UPGRADE_CHECK={ok:[],problems:[e.message],warnings:[]};}
+const UPGRADES=UPGRADE_CHECK.ok;
+// The kit you have: the starter roaster, with every owned upgrade applied in file order.
+function kitFor(ownedIds){
+ const k=Object.assign({},STARTER_KIT);
+ UPGRADES.forEach(u=>{if(ownedIds.indexOf(u.id)>=0)Object.assign(k,u.effect);});
+ return k;
+}
+const FULL_KIT=kitFor(UPGRADES.map(u=>u.id));
+
+if(typeof module!=='undefined')module.exports={BEANS,UPGRADES,UPGRADE_CHECK,checkUpgrades,kitFor,STARTER_KIT,CLASSIC_KIT,FULL_KIT,coast,chem,BEAN_CHECK,BUYERS,BUYER_CHECK,checkBuyers,judge,tagValue,TAG_FAMILIES,checkBeans,readDataFile,newRoast,step,profile,rest,restWindow,restState,clamp,smooth};

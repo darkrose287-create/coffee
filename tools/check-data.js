@@ -4,7 +4,7 @@ let E;
 try{E=require('../roastery/engine.js');}
 catch(e){console.log('✗ '+e.message);console.log('\nFix that, then run this again.');process.exit(1);}
 let failed=false;
-[['beans',E.BEAN_CHECK],['buyers',E.BUYER_CHECK]].forEach(([name,c])=>{
+[['beans',E.BEAN_CHECK],['buyers',E.BUYER_CHECK],['upgrades',E.UPGRADE_CHECK]].forEach(([name,c])=>{
  console.log((c.problems.length?'✗':'✓')+' '+name+': '+c.ok.length+' good ('+c.ok.map(b=>b.name).join(', ')+')');
  c.problems.forEach(p=>{console.log('   problem: '+p);failed=true;});
  c.warnings.forEach(w=>console.log('   note: '+w));
