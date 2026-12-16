@@ -40,7 +40,7 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1><button type="button" class="rname" id="rname" title="Name your roastery">Roastery</button><small>roast toy v0.8</small></h1>
+  <h1><button type="button" class="rname" id="rname" title="Name your roastery">Roastery</button><small>roast toy v0.9</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
     <button type="button" role="tab" id="tabShop" aria-selected="false" aria-controls="view-shop">Merchant</button>
@@ -479,6 +479,10 @@ function rosetteSVG(d,scale){
  const w=84*scale,h=118*scale;
  return '<svg viewBox="0 0 100 140" width="'+w+'" height="'+h+'" aria-hidden="true"><path d="M34 82 L24 136 L39 126 L50 138 L53 86Z" fill="'+d.c2+'"/><path d="M66 82 L76 136 L61 126 L50 138 L47 86Z" fill="'+d.c2+'" opacity=".92"/>'+p+'<circle cx="50" cy="52" r="30" fill="'+d.c2+'"/><circle cx="50" cy="52" r="26" fill="'+d.c+'" stroke="#fff6e4" stroke-width="1.4" stroke-dasharray="2.2 2.2"/><ellipse cx="50" cy="40" rx="6" ry="4" fill="#fff6e4" transform="rotate(-20 50 40)"/><path d="M45 41 Q50 38 55 39" stroke="'+d.c2+'" stroke-width="1.2" fill="none"/><text x="50" y="54" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="'+fs+'" fill="#fff6e4">'+(l2?l1:'')+'</text><text x="50" y="'+(l2?62:56)+'" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="'+fs+'" fill="#fff6e4">'+(l2||l1)+'</text></svg>';
 }
+// which countries you own beans from (bean "country", or the first word of its name). Flag magnets unlock from this.
+const beanCountry=b=>b.country||String(b.name).split(' ')[0];
+function countriesOwned(){let ids=[];try{const d=JSON.parse(localStorage.getItem('roastery-owned-v1')||'null');if(d&&Array.isArray(d.beans))ids=d.beans;}catch(e){}
+ return BEANS.filter(b=>ids.indexOf(b.id)>=0).map(beanCountry);}
 const Rosettes=(function(){
  const KEY='roastery-rosettes-v1';let st;
  try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
@@ -709,7 +713,7 @@ function startRoast(){
  if(!gasLeft()){drawGas();$('phase').textContent='The gas bottle is empty. End the day and it gets swapped.';return;}
  SHELF.roasted={day:SHELF.day,n:roastsToday()+1};saveShelf();
  initAudio();if(ac&&ac.state==='suspended')ac.resume();
- s=newRoast(sel,KIT);s.heat=+heatEl.value;s.heatEff=s.heat;probeA=0;probeB=0;
+ s=newRoast(sel,KIT);s.heat=+heatEl.value;s.heatEff=s.heat;probeA=0;probeB=0;avgBT=s.BT;avgROR=0;
  hist=[{t:0,BT:s.BT,ror:0}];lastRec=0;mode='roasting';
  goBtn.disabled=true;dropBtn.disabled=false;drawBags();startRumble();
  $('veil').classList.remove('on');
@@ -745,9 +749,10 @@ function fmt(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t
 
 function updateHud(){
  if(!s){$('rBT').innerHTML='–<span> °C</span>';return;}
- const shownBT=mode==='roasting'?readBT():s.BT,shownROR=mode==='roasting'?readROR():s.rorSm;
- $('rBT').innerHTML=Math.round(shownBT)+'<span> °C</span>';
- $('rROR').innerHTML=(shownROR>=0?shownROR.toFixed(1):'0.0')+'<span> °C/min</span>';
+ const bt=mode==='roasting'?shownBT():s.BT,ror=mode==='roasting'?shownROR():s.rorSm,blind=mode==='roasting'&&KIT.probe>0;
+ $('rBT').innerHTML=Math.round(bt)+'<span> °C</span>';
+ $('rROR').innerHTML=blind?'???<span> °C/min</span>':(ror>=0?ror.toFixed(1):'0.0')+'<span> °C/min</span>';
+ $('rROR').title=blind?'Your probe is too jittery to work out the rate of rise. The temperature is an average, so it lags a little. A proper bean probe (Merchant) fixes both.':'';
  $('rT').textContent=fmt(s.t);
  $('rDev').innerHTML=s.fcAt===null?'–':fmt(s.devSec)+'<span> '+Math.round(100*s.devSec/s.t)+'%</span>';
  $('air').textContent='Drum air: '+Math.round(s.Tair)+'°C (the drum lags your slider)';
@@ -773,6 +778,10 @@ const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();r
 function probeStep(d){probeA+=-probeA*d/6+gauss()*Math.sqrt(2*d/6);probeB+=-probeB*d/2+gauss()*Math.sqrt(2*d/2);}
 const readBT=()=>s.BT+KIT.probe*0.7*probeA;
 const readROR=()=>s.rorSm+KIT.probe*0.6*probeB;
+// what the readout shows: a jittery probe is averaged (it lags a little), and it can't make sense of rate of rise at all
+let avgBT=0,avgROR=0;
+function probeAvg(d){avgBT+=(readBT()-avgBT)*(1-Math.exp(-d/4));avgROR+=(readROR()-avgROR)*(1-Math.exp(-d/8));}
+const shownBT=()=>KIT.probe>0?avgBT:s.BT,shownROR=()=>KIT.probe>0?avgROR:s.rorSm;
 
 /* ---------- main loop ---------- */
 let lastTs=0;
@@ -781,8 +790,8 @@ function frame(ts){
  if(mode==='roasting'&&s){
   let rem=dt*speed;
   const hadFc=s.fcAt!==null,hadSc=s.scAt!==null;
-  while(rem>0){const d=Math.min(0.5,rem);step(s,d);rem-=d;probeStep(d);
-   if(s.t-lastRec>=1){lastRec=s.t;hist.push({t:s.t,BT:readBT(),ror:Math.max(0,readROR())});}}
+  while(rem>0){const d=Math.min(0.5,rem);step(s,d);rem-=d;probeStep(d);probeAvg(d);
+   if(s.t-lastRec>=1){lastRec=s.t;hist.push({t:s.t,BT:shownBT(),ror:Math.max(0,shownROR())});}}
   if(!hadFc&&s.fcAt!==null)showBanner('FIRST CRACK');
   if(!hadSc&&s.scAt!==null)showBanner('SECOND CRACK');
   // crack sounds
@@ -805,7 +814,8 @@ const CP={grassy:['cut grass','raw pea pods and a mown lawn'],cereal:['raw cerea
 function jn(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
 function noteText(p,w){
  const i=w>.5?1:0;
- const tags=Object.entries(p.tags).filter(([k,v])=>v>=2&&!(k==='bitter'&&v<4)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>PHR[k][i]);
+ const tk=Object.entries(p.tags).filter(([k,v])=>v>=2&&!(k==='bitter'&&v<4)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k);
+ const tags=tk.map(k=>PHR[k][i]),nouns=tk.map(k=>i?PHR[k][1]:TAG_WORDS[k]); // nouns: for 'some X', 'a trace of X'
  const cr=p.crimes.slice().sort((a,b)=>b.sev-a.sev||((p.flaws[b.k]||0)-(p.flaws[a.k]||0)));
  let t;
  if(cr.length){
@@ -813,15 +823,15 @@ function noteText(p,w){
   const list=jn(bad.slice(0,3));
   if(cr.some(c=>c.sev===2)){
    t=(w<.34?'Dominated by ':w<.67?'Mostly ':'It tastes of ')+list+(w<.67?'.':', and not much else.');
-   if(tags.length)t+=w>.5?' Any '+tags[0]+' you think you can taste is a hallucination.':' A faint trace of '+tags[0]+' underneath, if you look hard.';
+   if(tags.length)t+=w>.5?' If you think you can taste '+nouns[0]+', that\'s a hallucination.':' A faint trace of '+nouns[0]+' underneath, if you look hard.';
   }else{
-   t=(w<.34?'Leading with ':w<.67?'Mostly ':'Opens on ')+list+(tags.length?(w>.5?', with a rumour of '+tags[0]+' somewhere behind it.':'. Some '+tags[0]+' behind that.'):'.');
+   t=(w<.34?'Leading with ':w<.67?'Mostly ':'Opens on ')+list+(tags.length?(w>.5?', with a rumour of '+nouns[0]+' somewhere behind it.':'. Some '+nouns[0]+' behind that.'):'.');
   }
   return t.charAt(0).toUpperCase()+t.slice(1);
  }
  const fl=Object.entries(p.flaws).filter(([k,v])=>v>=3).sort((a,b)=>b[1]-a[1]).slice(0,1).map(([k])=>FPH[k][i]);
  if(!tags.length)t=w>.5?'Honestly? It tastes like a question mark.':'Not much going on in the cup.';
- else if(w<.34)t='Notes of '+jn(tags)+'.';
+ else if(w<.34)t='Notes of '+jn(nouns)+'.';
  else if(w<.67)t=tags[0]+(tags[1]?' and '+tags[1]+' up front':' up front')+(tags[2]?', with '+tags[2]+' coming through.':'.');
  else t='Opens on '+tags[0]+(tags[1]?', drifts into '+tags[1]:'')+(tags[2]?', and finishes on '+tags[2]:'')+'.';
  t=t.charAt(0).toUpperCase()+t.slice(1);
@@ -1165,10 +1175,13 @@ function spawnOrder(only){
 }
 // a repeat order that never came: they stop expecting that blend
 function forget(b,name){if(TRADE.loved[b.id]&&TRADE.loved[b.id].name===name)delete TRADE.loved[b.id];}
-function tradeBoot(){if(!BUYERS.length)return;meetNew();if(!TRADE.started){TRADE.started=true;spawnOrder();spawnOrder();}saveTrade();}
+const ORDERS_FROM=4; // the first days are quiet: time to roast something and let it rest before anyone wants anything
+function firstOrders(){if(TRADE.started||SHELF.day<ORDERS_FROM)return false;TRADE.started=true;spawnOrder();spawnOrder();return true;}
+function tradeBoot(){if(!BUYERS.length)return;meetNew();firstOrders();saveTrade();}
 function tradeNewDay(){
  if(!BUYERS.length)return;
  TRADE.news=[];
+ if(!TRADE.started){if(firstOrders())TRADE.news.push({who:'The phone',text:'rings. Word is out: there\'s a new roaster in town'+(RNAME?' called '+RNAME:'')+'. Your first orders are in.'});saveTrade();return;}
  TRADE.orders=TRADE.orders.filter(o=>{const b=buyerOf(o);if(!b)return true; // buyer missing from the file: keep, hidden
   if(SHELF.day>o.due){TRADE.rep[b.id]=repOf(b.id)-1;
    if(o.rb){TRADE.news.push({who:b.name,text:'gave up waiting for '+o.rb.like.name+'.',q:pickLine(b,'discontinued',{blend:o.rb.like.name,since:o.rb.like.since})});forget(b,o.rb.like.name);}
@@ -1194,7 +1207,7 @@ function drawOrders(){
    '<div class="brief">"'+esc2(br.text)+'"</div>'+
    '<div class="meta"><span class="due'+(left<=1?' soon':'')+'">'+(left<=0?'Due today':left===1?'Due tomorrow':'Due in '+left+' days')+'</span><span>pays ~£'+b.pays+'</span><span class="rep" title="How much they like you">'+repDots(repOf(b.id))+'</span></div>'+
    '<div class="row2"><button type="button" data-send="'+o.id+'"'+busy+'>Send a bag</button><button type="button" class="pass" data-pass="'+o.id+'"'+busy+' title="Turn it down politely. No hard feelings, no money.">Pass</button></div></div>';}).join('')
-  :'<div class="empty">No open orders. End the day and someone will want something.</div>';
+  :'<div class="empty">'+(TRADE.started?'No open orders. End the day and someone will want something.':'Quiet days. Nobody knows you exist yet: the first orders come in on day '+ORDERS_FROM+'. Roast something now so it has rested by then.')+'</div>';
 }
 $('tickets').addEventListener('click',e=>{
  const ps=e.target.closest('[data-pass]');
@@ -1282,8 +1295,8 @@ function drawShop(){
   :'<p class="cap2">Nothing in stock. (The upgrades file is empty or has a problem.)</p>';
 }
 $('shopBeans').addEventListener('click',e=>{const btn=e.target.closest('[data-buybean]');if(!btn)return;const b=BEANS.find(x=>x.id===btn.dataset.buybean);if(!b)return;
- armBuy(btn,'Sure? £'+b.price,()=>{if(TRADE.wallet<b.price)return;TRADE.wallet-=b.price;OWNED.beans.push(b.id);saveTrade();saveOwned();
-  drawShop();drawBags();drawOrders();shopToast(b.name+' is in your sample bags now.');});});
+ armBuy(btn,'Sure? £'+b.price,()=>{if(TRADE.wallet<b.price)return;const newFlag=countriesOwned().indexOf(beanCountry(b))<0;TRADE.wallet-=b.price;OWNED.beans.push(b.id);saveTrade();saveOwned();
+  drawShop();drawBags();drawOrders();shopToast(b.name+' is in your sample bags now.'+(newFlag?' And a '+beanCountry(b)+' flag magnet for the board.':''));if(newFlag)$('tabBoard').classList.add('new');});});
 $('shopKit').addEventListener('click',e=>{const btn=e.target.closest('[data-buykit]');if(!btn)return;const u=UPGRADES.find(x=>x.id===btn.dataset.buykit);if(!u)return;
  armBuy(btn,'Sure? £'+u.price,()=>{if(TRADE.wallet<u.price)return;TRADE.wallet-=u.price;OWNED.upgrades.push(u.id);saveTrade();saveOwned();
   KIT=kitFor(OWNED.upgrades);$('kitLine').textContent='Your kit: '+kitLine();drawGas();drawShop();drawOrders();shopToast(u.name+': fitted.');});});
@@ -1325,9 +1338,15 @@ const MAG=[
  {k:'leaf',t:'Leaf',svg:'<svg viewBox="0 0 60 60" width="56" height="56"><path d="M10 50C8 24 26 8 52 8c0 26-14 44-42 42z" fill="#4f8a3c"/><path d="M12 48C24 34 34 24 46 14" stroke="#2f5d22" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>'},
  {k:'heart',t:'Heart',svg:'<svg viewBox="0 0 60 60" width="56" height="56"><path d="M30 52C8 36 6 22 14 15c6-5 13-2 16 4 3-6 10-9 16-4 8 7 6 21-16 37z" fill="#d94b6a"/></svg>'},
  {k:'star',t:'Star',svg:'<svg viewBox="0 0 60 60" width="56" height="56"><path d="M30 5l7.5 16.5 18 2-13.5 12 4 17.5L30 43.5 14 53l4-17.5L4.500 23.500l18-2z" fill="#e8b730"/></svg>'},
- {k:'eth',t:'Ethiopia',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="14" fill="#078930"/><rect y="14" width="60" height="14" fill="#fcdd09"/><rect y="28" width="60" height="14" fill="#da121a"/><circle cx="30" cy="21" r="8" fill="#0f47af"/></svg></div>'},
- {k:'col',t:'Colombia',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="21" fill="#fcd116"/><rect y="21" width="60" height="10.500" fill="#003893"/><rect y="31.500" width="60" height="10.500" fill="#ce1126"/></svg></div>'},
- {k:'bra',t:'Brazil',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="42" fill="#009c3b"/><path d="M30 5l24 16-24 16L6 21z" fill="#ffdf00"/><circle cx="30" cy="21" r="8" fill="#002776"/></svg></div>'}
+ {k:'eth',t:'Ethiopia',country:'Ethiopia',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="14" fill="#078930"/><rect y="14" width="60" height="14" fill="#fcdd09"/><rect y="28" width="60" height="14" fill="#da121a"/><circle cx="30" cy="21" r="8" fill="#0f47af"/></svg></div>'},
+ {k:'col',t:'Colombia',country:'Colombia',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="21" fill="#fcd116"/><rect y="21" width="60" height="10.500" fill="#003893"/><rect y="31.500" width="60" height="10.500" fill="#ce1126"/></svg></div>'},
+ {k:'bra',t:'Brazil',country:'Brazil',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="42" fill="#009c3b"/><path d="M30 5l24 16-24 16L6 21z" fill="#ffdf00"/><circle cx="30" cy="21" r="8" fill="#002776"/></svg></div>'},
+ {k:'gua',t:'Guatemala',country:'Guatemala',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="42" fill="#4997d0"/><rect x="20" width="20" height="42" fill="#fff"/><circle cx="30" cy="21" r="5.500" fill="none" stroke="#3f9b4a" stroke-width="2"/></svg></div>'},
+ {k:'cri',t:'Costa Rica',country:'Costa Rica',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="42" fill="#002b7f"/><rect y="7" width="60" height="28" fill="#fff"/><rect y="14" width="60" height="14" fill="#ce1126"/></svg></div>'},
+ {k:'ken',t:'Kenya',country:'Kenya',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="12" fill="#000"/><rect y="12" width="60" height="18" fill="#fff"/><rect y="14" width="60" height="14" fill="#bb0000"/><rect y="30" width="60" height="12" fill="#006600"/><ellipse cx="30" cy="21" rx="6" ry="13" fill="#bb0000" stroke="#000" stroke-width="2"/><rect x="29" y="10" width="2" height="22" fill="#fff"/></svg></div>'},
+ {k:'idn',t:'Indonesia',country:'Indonesia',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="21" fill="#ce1126"/><rect y="21" width="60" height="21" fill="#fff"/></svg></div>'},
+ {k:'pan',t:'Panama',country:'Panama',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="42" fill="#fff"/><rect x="30" width="30" height="21" fill="#da121a"/><rect y="21" width="30" height="21" fill="#072357"/><polygon points="15.0,4.5 16.4,8.6 20.7,8.6 17.3,11.2 18.5,15.4 15.0,12.9 11.5,15.4 12.7,11.2 9.3,8.6 13.6,8.6" fill="#072357"/><polygon points="45.0,25.5 46.4,29.6 50.7,29.6 47.3,32.2 48.5,36.4 45.0,33.9 41.5,36.4 42.7,32.2 39.3,29.6 43.6,29.6" fill="#da121a"/></svg></div>'},
+ {k:'uga',t:'Uganda',country:'Uganda',svg:'<div class="flag"><svg viewBox="0 0 60 42" width="60" height="42"><rect width="60" height="42" fill="#000"/><rect y="7" width="60" height="7" fill="#fcdc04"/><rect y="14" width="60" height="7" fill="#d90000"/><rect y="28" width="60" height="7" fill="#fcdc04"/><rect y="35" width="60" height="7" fill="#d90000"/><circle cx="30" cy="21" r="7" fill="#fff"/></svg></div>'}
 ];
 const LCOL=['#d94b3b','#2f7fb5','#e8b730','#3f9b6a','#8a5bb0','#e87a2f'];
 const NOTES={
@@ -1484,7 +1503,10 @@ function drawPanel(){
   h='<p class="hint">Drag out as many of each as you like.</p><div class="grid">'+
    'ABCDEFGHIJKLMNOPQRSTUVWXYZ!?&'.split('').map((c,i)=>'<div class="tray" data-type="letter" data-key="'+c+'"><div class="lt" style="background:'+LCOL[i%LCOL.length]+';width:38px;height:38px;font-size:24px">'+c+'</div></div>').join('')+'</div>';
  }else if(tab==='mag'){
-  h='<p class="hint">Little things for the door.</p><div class="grid">'+MAG.map(m=>'<div class="tray" data-type="magnet" data-key="'+m.k+'" title="'+m.t+'">'+m.svg.replace(/width="56" height="56"/,'width="44" height="44"')+'<small>'+m.t+'</small></div>').join('')+'</div>';
+  const have=countriesOwned();
+  h='<p class="hint">Little things for the door. Flags unlock when you own beans from that country.</p><div class="grid">'+MAG.map(m=>{const open=demo||!m.country||have.indexOf(m.country)>=0;
+   return '<div class="tray'+(open?'':' locked')+'" data-type="magnet" data-key="'+m.k+'" title="'+(open?m.t:esc('Own some beans from '+m.country+' to unlock this one. The Merchant can help.'))+'">'+m.svg.replace(/width="56" height="56"/,'width="44" height="44"')+'<small>'+m.t+(open?'':'<i>locked</i>')+'</small></div>';}).join('')+'</div>'+
+   '<label class="demo"><input type="checkbox" id="bDemo"'+(demo?' checked':'')+'> demo: unlock them all</label>';
  }else{
   h='<p class="hint">Click a note once it\'s on the board to write on it.</p><div class="grid big">'+
    [['sticky','Sticky','#fff3a8'],['pink','Pink sticky','#ffc9d6'],['card','Cupping card','#fffdf5'],['clip','Clipping','#e9e3d4']].map(n=>'<div class="tray" data-type="note" data-key="'+n[0]+'"><div style="width:56px;height:46px;border-radius:3px;background:'+n[2]+';box-shadow:0 2px 3px rgba(0,0,0,.25)"></div><small>'+n[1]+'</small></div>').join('')+'</div>';

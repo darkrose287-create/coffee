@@ -76,6 +76,12 @@ Data in `data/buyers.js` (checked by `checkBuyers()`); judging in `judge(buyer, 
 - Buyer lines: optional moods `repeat` and `discontinued` (with `{blend}`, `{since}`), fallbacks in `LINE_FALLBACK`. Any line can use `{roastery}`. `pickLine(b, mood, vars)` fills them.
 - Roastery name: click the title in the header (pencil) to name it; Enter saves, Escape cancels. Used in `{roastery}` lines, "Word gets around about X", "has heard about X", the ladder's "Everyone knows X now", and the tab title.
 
+## Playtest fixes (v0.9)
+- Probe: with a noisy probe (`KIT.probe` > 0) the HUD shows an averaged temperature (`avgBT`, ~4 s lag) and **???** for rate of rise (tooltip explains); the graph plots the averaged values. The proper probe upgrade shows the true numbers. Stall/scorch warnings still work: they're the roaster's senses, not the probe.
+- Orders start on day 4 (`ORDERS_FROM`): days 1 to 3 are quiet ("Nobody knows you exist yet"); at the end of day 3 "The phone rings" with the first two orders. Saves that already have orders are unaffected.
+- Tasting note grammar: phrases like "a bonfire two fields over" no longer go after "Any"; sensible notes use nouns (`TAG_WORDS`: "some smoke", "notes of florals").
+- Flag magnets: 9 flags (Ethiopia, Colombia, Brazil, Guatemala, Costa Rica, Kenya, Indonesia, Panama, Uganda). A flag unlocks when you own a bean whose `country` (optional bean field; else the first word of its name) matches the magnet's `country`. `countriesOwned()` reads `roastery-owned-v1`. Buying a bean from a new country says so in the toast and dots the Board tab. The magnets drawer has the demo checkbox too. A new country needs a flag in `MAG` (board script) to get a magnet.
+
 ## Beans (edit them in `roastery/data/beans.js`)
 Starters (random 3): Colombia Huila (washed, forgiving), Brazil Cerrado (dense, sweet, low acid), Guatemala Huehuetenango (chocolate, sturdy), Costa Rica Tarrazu (honey process, lots of sugar), Kenya Nyeri (blackcurrant, very bright). Buy-only: Ethiopia Guji (natural, fast heating, scorches), Colombia Anaerobic (high ferment and tropical, funk risk), Sumatra Mandheling (wet-hulled, earthy, heavy, low acid), Panama Gesha (floral, £150, fussy), Uganda Robusta (£15, the blending bean). A new process or origin should be a new entry in `data/beans.js`, not new rules.
 

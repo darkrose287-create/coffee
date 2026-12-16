@@ -10,7 +10,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
    The browser loads that file before this one. Node tools read it straight off disk.
    Every bean is checked; a broken one is skipped and the problem is reported, never silently guessed at. */
 const BEAN_SPEC={
- id:'text',name:'text',proc:'text',blurb:'text',price:[0,1000],starter:'yesno',robusta:'yesno?',diff:[1,3],density:[0,1],fcTemp:[185,205],
+ id:'text',name:'text',proc:'text',blurb:'text',price:[0,1000],starter:'yesno',robusta:'yesno?',country:'text?',diff:[1,3],density:[0,1],fcTemp:[185,205],
  sugar:[0,1],acid:[0,1],ester:[0,1],floral:[0,1],amino:[0,1],lipid:[0,1],ferm:[0,1],citrusW:[0,1],
  fruit:{berry:[0,1],stone:[0,1],tropical:[0,1]},mail:{nutty:[0,1],choc:[0,1],spice:[0,1]}};
 function checkBeans(list){

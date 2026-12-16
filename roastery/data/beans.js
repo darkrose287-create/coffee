@@ -16,6 +16,8 @@
    id        short nickname, must be different for every bean (saves use it)
    name      what the bag says
    proc      processing method (Washed, Natural, Honey, 96h ferment...)
+   country   where it grows. Owning beans from a country unlocks its flag
+             magnet on the Board (if there is one).
    blurb     the little description on the bag
    price     pounds to buy it at the Merchant
    starter   true = it can be one of the 3 random beans you start a new game
@@ -47,6 +49,7 @@ ROASTERY_DATA.beans = [
     "id": "col",
     "name": "Colombia Huila",
     "proc": "Washed",
+    "country": "Colombia",
     "blurb": "Balanced and forgiving. Stone fruit, a little citrus, caramel waiting to happen.",
     "price": 30,
     "starter": true,
@@ -68,6 +71,7 @@ ROASTERY_DATA.beans = [
     "id": "eth",
     "name": "Ethiopia Guji",
     "proc": "Natural",
+    "country": "Ethiopia",
     "blurb": "Blueberry jam and mischief. Low density, so it heats fast and scorches easily.",
     "price": 60,
     "starter": false,
@@ -89,6 +93,7 @@ ROASTERY_DATA.beans = [
     "id": "bra",
     "name": "Brazil Cerrado",
     "proc": "Pulped natural",
+    "country": "Brazil",
     "blurb": "A chocolate bear hug. Dense, sweet, low acid. Hard to ruin, hard to make sparkle.",
     "price": 30,
     "starter": true,
@@ -110,6 +115,7 @@ ROASTERY_DATA.beans = [
     "id": "ana",
     "name": "Colombia Anaerobic",
     "proc": "96h ferment",
+    "country": "Colombia",
     "blurb": "Weird on purpose. Tropical, boozy, one bad roast from vinegar. Handle with respect.",
     "price": 80,
     "starter": false,
@@ -131,6 +137,7 @@ ROASTERY_DATA.beans = [
     "id": "gua",
     "name": "Guatemala Huehuetenango",
     "proc": "Washed",
+    "country": "Guatemala",
     "blurb": "Mountain chocolate with a pinch of spice. Steady, sturdy, quietly excellent.",
     "price": 35,
     "starter": true,
@@ -152,6 +159,7 @@ ROASTERY_DATA.beans = [
     "id": "cri",
     "name": "Costa Rica Tarrazu",
     "proc": "Honey",
+    "country": "Costa Rica",
     "blurb": "Sticky honey and apricot. The sugar's still on the bean, so mind the heat.",
     "price": 45,
     "starter": true,
@@ -173,6 +181,7 @@ ROASTERY_DATA.beans = [
     "id": "ken",
     "name": "Kenya Nyeri",
     "proc": "Washed",
+    "country": "Kenya",
     "blurb": "Blackcurrant and grapefruit, loud about it. Bright enough to read by.",
     "price": 55,
     "starter": true,
@@ -194,6 +203,7 @@ ROASTERY_DATA.beans = [
     "id": "sum",
     "name": "Sumatra Mandheling",
     "proc": "Wet-hulled",
+    "country": "Indonesia",
     "blurb": "Earthy, heavy, low acid, smells faintly of a forest after rain. Divisive. Loved.",
     "price": 45,
     "starter": false,
@@ -215,6 +225,7 @@ ROASTERY_DATA.beans = [
     "id": "pan",
     "name": "Panama Gesha",
     "proc": "Washed",
+    "country": "Panama",
     "blurb": "Jasmine, bergamot, a price tag that makes people sit down. Ruin it and it will haunt you.",
     "price": 150,
     "starter": false,
@@ -236,6 +247,7 @@ ROASTERY_DATA.beans = [
     "id": "rob",
     "name": "Uganda Robusta",
     "proc": "Natural, robusta",
+    "country": "Uganda",
     "blurb": "The other species. Twice the caffeine, a tyre-shop edge, crema for days. Alone it's a dare. In a blend it's a spine.",
     "price": 15,
     "starter": false,
