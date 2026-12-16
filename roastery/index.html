@@ -40,7 +40,7 @@ header.top h1 small{font-family:Nunito;font-size:13px;font-weight:600;color:#c9b
 .apptabs button.new .dot{display:block}
 </style>
 <header class="top">
-  <h1><button type="button" class="rname" id="rname" title="Name your roastery">Roastery</button><small>roast toy v0.9</small></h1>
+  <h1><button type="button" class="rname" id="rname" title="Name your roastery">Roastery</button><small>roast toy v0.10</small></h1>
   <nav class="apptabs" role="tablist" aria-label="Rooms">
     <button type="button" role="tab" id="tabRoast" aria-selected="true" aria-controls="view-roast">Roaster</button>
     <button type="button" role="tab" id="tabShop" aria-selected="false" aria-controls="view-shop">Merchant</button>
@@ -270,6 +270,17 @@ details.how ul{padding-left:18px;margin:8px 0 0}
 .preview .pscore{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .preview .pscore b{font-family:Fraunces,serif;font-size:30px}
 .preview .cmp{font-size:13px;color:var(--ink2);margin:4px 0}
+.book{background:var(--paper2);border-radius:10px;padding:8px 10px;margin:10px 0}
+.book h3{margin:0 0 6px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink2)}
+.book .rec{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed #cdb894}
+.book .rec:first-of-type{border-top:0}
+.book .rec b{font-family:Fraunces,serif}
+.book .rec small{display:block;color:var(--ink2);font-size:12px}
+.book button{font:inherit;font-size:12px;font-weight:800;border:0;border-radius:8px;padding:5px 10px;cursor:pointer;background:var(--teal);color:var(--cream)}
+.book button.forget{background:transparent;color:var(--ink2)}
+.book button.forget[data-arm="1"]{background:var(--bad);color:var(--cream)}
+.book .miss{color:var(--bad);font-size:12px}
+.ticket .recipe{font-size:11.5px;color:var(--ink2);background:#eef5f1;border-radius:6px;padding:4px 7px;margin:-2px 0 6px;line-height:1.35}
 .bname{font:inherit;font-family:Fraunces,serif;font-size:16px;width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:2px solid var(--paper2);background:var(--cream);color:var(--ink);margin:4px 0 12px}
 .bparts{display:grid;gap:6px;margin:8px 0 12px}
 .bparts div{display:grid;grid-template-columns:14px 1fr;gap:10px;align-items:center;background:var(--paper2);border-radius:8px;padding:6px 10px;font-size:13px}
@@ -982,7 +993,19 @@ function bagTaste(x,day){ // day left out = at its best
 function bagWindow(x){ // as day numbers
  if(!x.blend){const W=restWindow(hydrate(x));return{from:x.roastDay+W.from,to:x.roastDay+W.to};}
  return blendWindow(x.parts.map(q=>({s:hydrate(q),roastDay:q.roastDay})));}
-function blendRecipe(x){return x.parts.map(q=>Math.round(q.w*100)+'% '+beanOf(q.beanId).name).join(' · ');}
+function blendRecipe(x){return x.parts.map(q=>Math.round(q.w*100)+'% '+(q.level&&q.level!=='Blend'?q.level.toLowerCase()+' ':'')+beanOf(q.beanId).name).join(' · ');}
+/* ---------- the recipe book: every blend you make is written down, so you can make it again ----------
+   {name, day, score, parts:[{beanId, level, w, dropBT, dev}]}. Kept across New game: it's your notebook, not the business. */
+const BOOK_KEY='roastery-recipes-v1';
+let BOOK=[];try{const d=JSON.parse(localStorage.getItem(BOOK_KEY)||'[]');if(Array.isArray(d))BOOK=d.filter(r=>r&&r.name&&Array.isArray(r.parts));}catch(e){}
+const saveBook=()=>{try{localStorage.setItem(BOOK_KEY,JSON.stringify(BOOK))}catch(e){}};
+function recipeFrom(name,parts,score,day){return{name:name,day:day,score:score,parts:parts.map(q=>({beanId:q.beanId,level:q.level||'',w:q.w,dropBT:q.s&&q.s.dropBT!=null?q.s.dropBT:(q.s?q.s.BT:null),dev:q.s&&q.s.fcAt!=null?q.s.devSec:null}))};}
+function writeRecipe(r){BOOK=BOOK.filter(x=>x.name!==r.name);BOOK.unshift(r);saveBook();}
+const findRecipe=name=>BOOK.find(r=>r.name===name);
+function recipeLine(r){return r.parts.map(q=>{const b=beanOf(q.beanId);return Math.round(q.w*100)+'% '+(q.level?q.level.toLowerCase()+' ':'')+(b?b.name:'a bean that left the bean file');}).join(' + ');}
+function roastHow(dropBT,dev){return (dropBT!=null?'dropped at '+Math.round(dropBT)+'°C':'')+(dev!=null?', '+fmt(dev)+' after first crack':dropBT!=null?', never cracked':'');}
+// blends already on the shelf from before the book existed get written in
+SHELF.batches.forEach(x=>{if(x.blend&&!findRecipe(x.name))BOOK.push(recipeFrom(x.name,x.parts,x.score,x.roastDay));});saveBook();
 function hasRobusta(x){return !!x.blend&&x.parts.some(q=>{const b=beanOf(q.beanId);return b&&b.robusta;});}
 function shelve(p,b,st){
  const snap=Object.assign({},st);delete snap.bean;snap.events=[];snap.bagStale=KIT.stale;
@@ -1039,12 +1062,12 @@ function drawBench(){
  B.sel=B.sel.filter(id=>bags.some(x=>x.id===id));
  const full=B.sel.length>=BLEND.maxParts;
  const list=bags.length>=2?'<div class="pick">'+bags.map(x=>{const on=B.sel.indexOf(x.id)>=0,S=restState(bagTaste(x,SHELF.day).rest);
-   return '<button type="button" data-pick="'+x.id+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'"'+(full&&!on?' disabled':'')+'><span class="sw" style="background:'+x.col+'"></span><span><b>'+esc2(bagName(x))+'</b><small>'+x.level+' · roasted day '+x.roastDay+' · '+(x.top.length?x.top.join(', '):'quiet cup')+'</small></span><span class="st '+S.k+'">'+S.label+'</span></button>';}).join('')+'</div>'
+   return '<button type="button" data-pick="'+x.id+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'"'+(full&&!on?' disabled':'')+'><span class="sw" style="background:'+x.col+'"></span><span><b>'+esc2(bagName(x))+'</b><small>'+x.level+' · roasted day '+x.roastDay+' · '+roastHow(x.s.dropBT!=null?x.s.dropBT:x.s.BT,x.s.fcAt!=null?x.s.devSec:null)+'</small></span><span class="st '+S.k+'">'+S.label+'</span></button>';}).join('')+'</div>'
   :'<p class="sub" style="margin:12px 0">You need at least two roasted bags on the shelf to blend. (Blends of blends are a slippery slope. We\'ve banned them.)</p>';
  const ready=B.sel.length>=2;
  $('res').innerHTML='<h2 id="resTitle">The blend bench</h2>'+
   '<div class="sub">Pick 2 or 3 bags, then set the shares. Each part keeps resting at its own pace, so a blend is only at its best while all of its parts are. The bags you pick are used up and come back as the same number of blend bags.</div>'+
-  list+
+  bookHTML()+(B.msg?'<div class="wordnews">'+esc2(B.msg)+'</div>':'')+list+
   (ready?'<div class="shares">'+B.sel.map(id=>{const x=bags.find(y=>y.id===id);if(!(B.w[id]>0))B.w[id]=5;
     return '<label><span>'+esc2(bagName(x))+'</span><input type="range" min="1" max="10" step="1" value="'+B.w[id]+'" data-share="'+id+'" aria-label="Share of '+esc2(bagName(x))+'"><em data-pct="'+id+'"></em></label>';}).join('')+'</div>'+
    '<div class="preview" id="benchPrev"></div>'+
@@ -1055,7 +1078,33 @@ function drawBench(){
  $('res').querySelectorAll('[data-share]').forEach(el=>el.oninput=()=>{B.w[el.dataset.share]=+el.value;benchPreview();});
  if($('bname'))$('bname').oninput=e=>{B.name=e.target.value;};
  $('benchX').onclick=()=>{$('veil').classList.remove('on');bench=null;};
+ $('res').querySelectorAll('[data-rebuild]').forEach(el=>el.onclick=()=>rebuild(findRecipe(el.dataset.rebuild)));
+ $('res').querySelectorAll('[data-forget]').forEach(el=>el.onclick=()=>{if(el.dataset.arm!=='1'){el.dataset.arm='1';el.textContent='Sure?';return;}
+  BOOK=BOOK.filter(r=>r.name!==el.dataset.forget);saveBook();drawBench();});
  if(ready){$('benchGo').onclick=makeBlend;benchPreview();}
+}
+function bookHTML(){
+ if(!BOOK.length)return '<div class="book"><h3>Recipe book</h3><small>Empty for now. Every blend you make is written down here, so you can make it again.</small></div>';
+ return '<div class="book"><h3>Recipe book</h3>'+BOOK.map(r=>{const m=rebuildPlan(r);
+  return '<div class="rec"><span><b>'+esc2(r.name)+'</b><small>'+esc2(recipeLine(r))+'</small><small>'+r.parts.map(q=>{const b=beanOf(q.beanId);return esc2((b?b.name.split(' ')[0]:'?')+': '+roastHow(q.dropBT,q.dev));}).join(' · ')+' · '+r.score+' at its best, first made day '+r.day+'</small>'+
+   (m.missing.length?'<span class="miss">Not on the shelf right now: '+esc2(m.missing.join(', '))+'</span>':'')+'</span>'+
+   '<button type="button" data-rebuild="'+esc2(r.name)+'"'+(m.found.length<2?' disabled title="Not enough matching bags on the shelf"':' title="Pick the closest bags on the shelf and set the shares"')+'>Rebuild</button>'+
+   '<button type="button" class="forget" data-forget="'+esc2(r.name)+'">Forget</button></div>';}).join('')+'</div>';
+}
+// For each part of a recipe: the unused single bag of the same bean, same level first, then nearest drop temperature
+function rebuildPlan(r){
+ const bags=benchBags(),used=[],found=[],missing=[];
+ r.parts.forEach(q=>{const cand=bags.filter(x=>x.beanId===q.beanId&&used.indexOf(x.id)<0);
+  if(!cand.length){const b=beanOf(q.beanId);missing.push((q.level?q.level.toLowerCase()+' ':'')+(b?b.name:'?'));return;}
+  const d=x=>(x.level===q.level?0:100)+Math.abs((x.s.dropBT!=null?x.s.dropBT:x.s.BT)-(q.dropBT||0));
+  const pick=cand.sort((a,b)=>d(a)-d(b))[0];used.push(pick.id);found.push({id:pick.id,w:q.w,sameLevel:pick.level===q.level});});
+ return{found,missing};
+}
+function rebuild(r){
+ if(!r)return;const m=rebuildPlan(r);if(m.found.length<2)return;
+ bench.sel=m.found.map(f=>f.id);bench.w={};m.found.forEach(f=>bench.w[f.id]=Math.max(1,Math.min(10,Math.round(f.w*10))));bench.name=r.name;
+ bench.msg=(m.missing.length?'Rebuilt what we could. Missing: '+m.missing.join(', ')+'.':m.found.every(f=>f.sameLevel)?'Rebuilt from the book. Check the preview tastes right.':'Rebuilt, but not every bag is the same roast level as last time. Taste the preview.');
+ drawBench();bench.msg='';
 }
 function benchMix(){const bags=benchBags(),tot=bench.sel.reduce((a,id)=>a+bench.w[id],0);
  return bench.sel.map(id=>{const x=bags.find(y=>y.id===id);return{x:x,w:bench.w[id]/tot};});}
@@ -1084,8 +1133,8 @@ function makeBlend(){
  SHELF.batches=SHELF.batches.filter(x=>bench.sel.indexOf(x.id)<0);
  const stamp=Date.now().toString(36);
  for(let i=0;i<mix.length;i++)SHELF.batches.unshift({id:'b'+stamp+i+Math.floor(Math.random()*1e4),blend:true,name:name,roastDay:SHELF.day,parts:parts,col:col,level:'Blend',score:best.score,top:top});
- saveShelf();bench=null;$('veil').classList.remove('on');drawShelf();
- shelfMsg(mix.length+' bags of '+name+' on the shelf. Mind the label.');
+ saveShelf();writeRecipe(recipeFrom(name,parts,best.score,SHELF.day));bench=null;$('veil').classList.remove('on');drawShelf();
+ shelfMsg(mix.length+' bags of '+name+' on the shelf. The recipe is in the book.');
 }
 $('blendBtn').onclick=openBench;
 // Cupping a blend: what each part brings, and what the mix tastes of today
@@ -1205,6 +1254,7 @@ function drawOrders(){
  $('tickets').innerHTML=live.length?live.map((o,i)=>{const b=buyerOf(o),br=briefOf(o),left=o.due-SHELF.day;
   return '<div class="ticket" style="--r:'+((i%3)-1)*0.8+'deg">'+(o.rb?'<span class="tier rp" title="They loved this blend. They want it again, and they will notice if it changes.">REPEAT</span>':br.blend?'<span class="tier bl" title="It has to be a blend from the Blend bench.">BLEND</span>':'')+'<span class="tier">TIER '+b.tier+'</span><div class="who">'+esc2(b.name)+'</div><div class="kind">'+esc2(b.kind)+'</div>'+
    '<div class="brief">"'+esc2(br.text)+'"</div>'+
+   (o.rb?(findRecipe(o.rb.like.name)?'<div class="recipe">Your recipe: '+esc2(recipeLine(findRecipe(o.rb.like.name)))+'</div>':'<div class="recipe">No recipe in the book for this one. Good luck.</div>'):'')+
    '<div class="meta"><span class="due'+(left<=1?' soon':'')+'">'+(left<=0?'Due today':left===1?'Due tomorrow':'Due in '+left+' days')+'</span><span>pays ~£'+b.pays+'</span><span class="rep" title="How much they like you">'+repDots(repOf(b.id))+'</span></div>'+
    '<div class="row2"><button type="button" data-send="'+o.id+'"'+busy+'>Send a bag</button><button type="button" class="pass" data-pass="'+o.id+'"'+busy+' title="Turn it down politely. No hard feelings, no money.">Pass</button></div></div>';}).join('')
   :'<div class="empty">'+(TRADE.started?'No open orders. End the day and someone will want something.':'Quiet days. Nobody knows you exist yet: the first orders come in on day '+ORDERS_FROM+'. Roast something now so it has rested by then.')+'</div>';
